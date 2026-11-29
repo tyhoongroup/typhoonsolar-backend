@@ -44,9 +44,12 @@ export class InquiriesService {
 
   private getInquiryWhere(idOrCode: string) {
     if (!idOrCode) return { followupId: '__none__' };
-    return UUID_REGEX.test(idOrCode)
-      ? { OR: [{ id: idOrCode }, { followupId: idOrCode }, { projectCode: idOrCode }] }
-      : { OR: [{ followupId: idOrCode }, { projectCode: idOrCode }] };
+    const normalized = idOrCode.startsWith('TYP-')
+      ? `F-${idOrCode.replace(/^TYP-\d{4}-/, '')}`
+      : idOrCode;
+    return UUID_REGEX.test(normalized)
+      ? { OR: [{ id: normalized }, { followupId: normalized }] }
+      : { followupId: normalized };
   }
 
   async create(dto: CreateInquiryDto, opsUserId: string) {
