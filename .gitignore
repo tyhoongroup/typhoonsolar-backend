@@ -28,4 +28,4 @@ Thumbs.db
 /prisma/*.db-journal
 
 # Uploads
-uploads/
+/uploads/
