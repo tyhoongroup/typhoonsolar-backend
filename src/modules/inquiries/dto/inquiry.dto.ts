@@ -100,6 +100,10 @@ export class CloseDealDto {
   dealAmount: number;
 
   @IsOptional()
+  @IsString()
+  paymentMode?: string;
+
+  @IsOptional()
   documentPaths?: { docType: string; filePath: string }[];
 
   @IsOptional()
