@@ -9,9 +9,21 @@ export class CreateServiceTicketDto {
   @IsNotEmpty()
   issueType: string; // 'Inverter short circuit', 'MCB burned', 'No units generated'
 
+  @IsString()
+  @IsOptional()
+  description?: string;
+
   @IsBoolean()
   @IsOptional()
   isUrgent?: boolean;
+
+  @IsNumber()
+  @IsOptional()
+  repairCost?: number;
+
+  @IsNumber()
+  @IsOptional()
+  daysToResolve?: number;
 
   @IsString()
   @IsOptional()
@@ -28,6 +40,18 @@ export class SubmitServiceReportDto {
 
   @IsBoolean()
   isChargeable: boolean;
+
+  @IsNumber()
+  @IsOptional()
+  repairCost?: number;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
+
+  @IsString()
+  @IsOptional()
+  customerRemark?: string;
 
   @IsString({ each: true })
   @IsOptional()

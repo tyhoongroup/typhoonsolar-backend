@@ -8,6 +8,10 @@ export class SubmitSrNumberDto {
   @IsString()
   @IsNotEmpty()
   srNumber: string;
+
+  @IsString()
+  @IsOptional()
+  srReceiptPath?: string;
 }
 
 export class UpdateMeterDatesDto {
@@ -35,7 +39,7 @@ export class UpdateSubsidyDto {
 
   @IsString()
   @IsNotEmpty()
-  subsidyStatus: 'PENDING' | 'QUERY' | 'RECEIVED';
+  subsidyStatus: 'PENDING' | 'CLAIMED' | 'DISBURSED' | 'QUERY' | 'RECEIVED';
 
   @IsString()
   @IsOptional()
@@ -44,6 +48,14 @@ export class UpdateSubsidyDto {
   @IsString()
   @IsOptional()
   subsidyQueryDesc?: string;
+
+  @IsDateString()
+  @IsOptional()
+  subsidyClaimedDate?: string;
+
+  @IsDateString()
+  @IsOptional()
+  subsidyDisbursedDate?: string;
 
   @IsDateString()
   @IsOptional()

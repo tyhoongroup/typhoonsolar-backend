@@ -1,12 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { FcmNotificationService } from '../notifications/fcm.service';
 import { CreateFollowupDto, UpdateFollowupStatusDto } from './dto/followup.dto';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class FollowupsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fcmService: FcmNotificationService,
+  ) {}
 
   private getInquiryWhere(inquiryId: string) {
     if (UUID_REGEX.test(inquiryId)) {
@@ -36,7 +40,7 @@ export class FollowupsService {
 
     const staffId = await this.resolveStaffId(userId, inquiry.assignedSalespersonId);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const log = await tx.followupLog.create({
         data: {
           inquiryId: inquiry.id,
@@ -46,6 +50,9 @@ export class FollowupsService {
           description: dto.description,
           committedDate: new Date(dto.committedDate),
           isOverdue: false,
+        },
+        include: {
+          createdBy: { select: { fullName: true, role: true } },
         },
       });
 
@@ -59,6 +66,14 @@ export class FollowupsService {
 
       return log;
     });
+
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Follow-up Added: ${inquiry.followupId}`,
+      body: `${result.createdBy?.fullName || 'Staff'} (${dto.stage}): ${dto.description}`,
+      targetUrl: `/inquiries/${inquiry.followupId}`,
+    });
+
+    return result;
   }
 
   async findAll(query: { teamMemberId?: string; type?: string; inquiryId?: string; stage?: string }) {

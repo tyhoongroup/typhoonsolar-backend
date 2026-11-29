@@ -23,7 +23,6 @@ export class InquiriesController {
   constructor(private readonly inquiriesService: InquiriesService) {}
 
   @Post()
-  @Roles(UserRole.ADMIN, UserRole.OPS_MANAGER, UserRole.SALESPERSON)
   async create(@Body() dto: CreateInquiryDto, @CurrentUser('id') opsUserId: string) {
     return this.inquiriesService.create(dto, opsUserId);
   }
@@ -61,6 +60,16 @@ export class InquiriesController {
     @CurrentUser('id') opsUserId: string,
   ) {
     return this.inquiriesService.update(id, dto, opsUserId);
+  }
+
+  @Patch(':id/stage')
+  @Roles(UserRole.ADMIN, UserRole.OPS_MANAGER)
+  async updateStage(
+    @Param('id') id: string,
+    @Body('currentStage') currentStage: string,
+    @CurrentUser('id') opsUserId: string,
+  ) {
+    return this.inquiriesService.update(id, { currentStage: currentStage as any }, opsUserId);
   }
 
   @Patch(':id/assign')
@@ -104,7 +113,7 @@ export class InquiriesController {
   }
 
   @Post(':id/documents')
-  @Roles(UserRole.ADMIN, UserRole.SALESPERSON, UserRole.OPS_MANAGER)
+  @Roles(UserRole.ADMIN, UserRole.SALESPERSON, UserRole.OPS_MANAGER, UserRole.PORTAL_USER)
   async uploadDocuments(
     @Param('id') id: string,
     @Body() dto: UploadDocumentsDto,

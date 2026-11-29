@@ -43,6 +43,7 @@ export class PortalService {
             ProjectStage.METER_FILE_SUBMITTED,
             ProjectStage.METER_STARTED,
             ProjectStage.SUBSIDY_CLAIMED,
+            ProjectStage.SUBSIDY_DISBURSED,
             ProjectStage.SUBSIDY_RECEIVED,
           ],
         },
@@ -88,11 +89,13 @@ export class PortalService {
         where: { inquiryId: realInquiryId },
         update: {
           srNumber: dto.srNumber,
+          srReceiptPath: dto.srReceiptPath ?? undefined,
           srNumberIssuedDate: new Date(),
         },
         create: {
           inquiryId: realInquiryId,
           srNumber: dto.srNumber,
+          srReceiptPath: dto.srReceiptPath ?? undefined,
           srNumberIssuedDate: new Date(),
         },
       });
@@ -116,12 +119,12 @@ export class PortalService {
       return savedApp;
     });
 
-    await this.fcmService.sendToRole(
-      UserRole.MATERIAL_MANAGER,
-      `SR Number Issued: ${dto.srNumber}`,
-      `Document verification complete. Please plan material & BOM delivery for project.`,
-      `/material`,
-    );
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: [UserRole.MATERIAL_MANAGER],
+      title: `SR Number Issued: ${dto.srNumber}`,
+      body: `SR ${dto.srNumber} & receipt uploaded for ${inquiry.followupId}. Ready for material planning.`,
+      targetUrl: `/material`,
+    });
 
     return app;
   }
@@ -206,12 +209,18 @@ export class PortalService {
     });
 
     if (dto.meterStartDate) {
-      await this.fcmService.sendToRole(
-        UserRole.ACCOUNTANT,
-        `Net-Meter Live: Ready for Final Balance`,
-        `Meter started generating solar power. Please collect remaining 20% milestone payment.`,
-        `/payments`,
-      );
+      await this.fcmService.notifyWorkflowEvent({
+        targetRoles: [UserRole.ACCOUNTANT],
+        title: `Net-Meter Live: ${inquiry.followupId}`,
+        body: `Meter started generating solar power for ${inquiry.customerName}. Ready for final balance collection.`,
+        targetUrl: `/payments/projects/${inquiry.followupId}`,
+      });
+    } else if (dto.meterFileSubmitDate) {
+      await this.fcmService.notifyWorkflowEvent({
+        title: `Meter File Submitted: ${inquiry.followupId}`,
+        body: `GEB meter file submitted for ${inquiry.customerName}.`,
+        targetUrl: `/portal/projects/${inquiry.followupId}`,
+      });
     }
 
     return app;
@@ -251,7 +260,11 @@ export class PortalService {
         subsidyQueryDesc: dto.subsidyQueryDesc,
       };
 
-      if (dto.subsidyStatus === 'RECEIVED') {
+      if (dto.subsidyStatus === 'CLAIMED') {
+        data.subsidyClaimedDate = dto.subsidyClaimedDate ? new Date(dto.subsidyClaimedDate) : new Date();
+      } else if (dto.subsidyStatus === 'DISBURSED') {
+        data.subsidyDisbursedDate = dto.subsidyDisbursedDate ? new Date(dto.subsidyDisbursedDate) : new Date();
+      } else if (dto.subsidyStatus === 'RECEIVED') {
         data.subsidyReceivedDate = dto.subsidyReceivedDate ? new Date(dto.subsidyReceivedDate) : new Date();
       }
 
@@ -264,7 +277,37 @@ export class PortalService {
         },
       });
 
-      if (dto.subsidyStatus === 'RECEIVED') {
+      if (dto.subsidyStatus === 'CLAIMED') {
+        await tx.inquiry.update({
+          where: { id: realInquiryId },
+          data: { currentStage: ProjectStage.SUBSIDY_CLAIMED },
+        });
+        await tx.followupLog.create({
+          data: {
+            inquiryId: realInquiryId,
+            createdById: staffId,
+            stage: ProjectStage.SUBSIDY_CLAIMED,
+            status: FollowupStatus.ON_TRACK,
+            description: `PM Surya Ghar subsidy claimed on ${data.subsidyClaimedDate.toLocaleDateString('en-IN')}.`,
+            committedDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+        });
+      } else if (dto.subsidyStatus === 'DISBURSED') {
+        await tx.inquiry.update({
+          where: { id: realInquiryId },
+          data: { currentStage: ProjectStage.SUBSIDY_DISBURSED },
+        });
+        await tx.followupLog.create({
+          data: {
+            inquiryId: realInquiryId,
+            createdById: staffId,
+            stage: ProjectStage.SUBSIDY_DISBURSED,
+            status: FollowupStatus.ON_TRACK,
+            description: `Subsidy disbursed on ${data.subsidyDisbursedDate.toLocaleDateString('en-IN')}.`,
+            committedDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+          },
+        });
+      } else if (dto.subsidyStatus === 'RECEIVED') {
         await tx.inquiry.update({
           where: { id: realInquiryId },
           data: { currentStage: ProjectStage.SUBSIDY_RECEIVED },
@@ -296,14 +339,12 @@ export class PortalService {
       return savedApp;
     });
 
-    if (dto.subsidyStatus === 'RECEIVED') {
-      await this.fcmService.sendToRole(
-        UserRole.ACCOUNTANT,
-        `Subsidy Received: DBT Credited`,
-        `PM Surya Ghar DBT subsidy credited into customer bank account. Deliver final bill.`,
-        `/payments`,
-      );
-    }
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: dto.subsidyStatus === 'RECEIVED' ? [UserRole.ACCOUNTANT] : [],
+      title: `Subsidy ${dto.subsidyStatus}: ${inquiry.followupId}`,
+      body: `Subsidy status updated to ${dto.subsidyStatus} for ${inquiry.customerName}.`,
+      targetUrl: dto.subsidyStatus === 'RECEIVED' ? `/payments/projects/${inquiry.followupId}` : `/portal/projects/${inquiry.followupId}`,
+    });
 
     return app;
   }

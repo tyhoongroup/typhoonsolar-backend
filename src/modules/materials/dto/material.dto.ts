@@ -7,6 +7,13 @@ export class PlanMaterialDto {
 
   @IsString()
   @IsOptional()
+  challanNo?: string;
+
+  @IsOptional()
+  bomItems?: any;
+
+  @IsString()
+  @IsOptional()
   inverterSerialNo?: string;
 
   @IsString({ each: true })
@@ -26,6 +33,10 @@ export class UploadUnloadProofDto {
   @IsString()
   @IsNotEmpty()
   inquiryId: string;
+
+  @IsDateString()
+  @IsOptional()
+  actualUnloadedDate?: string;
 
   @IsString({ each: true })
   unloadPhotos: string[]; // Relative paths

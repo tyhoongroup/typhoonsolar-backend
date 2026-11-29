@@ -104,8 +104,12 @@ export class InquiriesService {
             followupId,
             customerName: dto.customerName.trim(),
             customerPhone: dto.customerPhone.trim(),
+            email: dto.email?.trim() || null,
             address: dto.address.trim(),
             city: dto.city.trim(),
+            state: dto.state?.trim() || null,
+            pincode: dto.pincode?.trim() || null,
+            structureType: dto.structureType?.trim() || null,
             requestedKw: Number(dto.requestedKw) || 6.0,
             meterPhase: dto.meterPhase || 'Single Phase',
             isUrgent: dto.isUrgent ?? false,
@@ -514,10 +518,10 @@ export class InquiriesService {
       return updated;
     });
 
-    await this.fcmService.sendToUser({
-      userId: salesperson.id,
+    await this.fcmService.notifyWorkflowEvent({
+      targetUserId: salesperson.id,
       title: 'Lead Assigned to You',
-      body: `You have been assigned inquiry ${targetInquiry.followupId} (${targetInquiry.customerName}). Survey & quotation due in ${dueDays} days.`,
+      body: `Lead ${targetInquiry.followupId} (${targetInquiry.customerName}) assigned to ${salesperson.fullName}. Due in ${dueDays} days.`,
       targetUrl: `/inquiries/${targetInquiry.followupId}`,
     }).catch(() => { });
 
@@ -569,6 +573,12 @@ export class InquiriesService {
       return log;
     });
 
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Call Logged: ${targetInquiry.followupId}`,
+      body: `${targetInquiry.customerName} · ${dto.callResult}: ${dto.description || 'Call update logged'}`,
+      targetUrl: `/inquiries/${targetInquiry.followupId}`,
+    }).catch(() => {});
+
     return result;
   }
 
@@ -579,7 +589,7 @@ export class InquiriesService {
     if (!targetInquiry) throw new NotFoundException(`Inquiry ${inquiryId} not found.`);
     const realId = targetInquiry.id;
 
-    return this.prisma.$transaction(async (tx) => {
+    const visit = await this.prisma.$transaction(async (tx) => {
       const siteVisit = await tx.siteVisit.upsert({
         where: { inquiryId: realId },
         update: {
@@ -615,6 +625,14 @@ export class InquiriesService {
 
       return siteVisit;
     });
+
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Site Visit Done: ${targetInquiry.followupId}`,
+      body: `${targetInquiry.customerName} (${targetInquiry.city}) site survey completed.`,
+      targetUrl: `/inquiries/${targetInquiry.followupId}`,
+    }).catch(() => {});
+
+    return visit;
   }
 
   async closeDeal(inquiryId: string, dto: CloseDealDto, salesUserId: string) {
@@ -711,13 +729,13 @@ export class InquiriesService {
       return inquiry;
     });
 
-    // Notify Portal users and Ops
-    await this.fcmService.sendToRole(
-      UserRole.PORTAL_USER,
-      `Deal Closed: ${closedInquiry.customerName}`,
-      `Deal closed at ₹${dto.dealAmount.toLocaleString('en-IN')}. Please verify KYC documents once uploaded.`,
-      `/portal`,
-    );
+    // Notify Portal users and Ops Manager
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: [UserRole.PORTAL_USER],
+      title: `Deal Closed: ${closedInquiry.customerName}`,
+      body: `Deal closed at ₹${dto.dealAmount.toLocaleString('en-IN')} (${closedInquiry.followupId}).`,
+      targetUrl: `/inquiries/${closedInquiry.followupId}`,
+    });
 
     return closedInquiry;
   }
@@ -736,6 +754,7 @@ export class InquiriesService {
             data: {
               inquiryId: realId,
               docType: doc.docType,
+              title: doc.title || doc.docType,
               filePath: doc.filePath,
               isVerified: true,
             },
@@ -743,10 +762,12 @@ export class InquiriesService {
         }
       }
 
-      await tx.inquiry.update({
-        where: { id: realId },
-        data: { currentStage: ProjectStage.GOVT_DOCS_SUBMITTED },
-      });
+      if (inquiry.currentStage === ProjectStage.DEAL_CLOSED) {
+        await tx.inquiry.update({
+          where: { id: realId },
+          data: { currentStage: ProjectStage.GOVT_DOCS_SUBMITTED },
+        });
+      }
 
       await tx.followupLog.create({
         data: {
@@ -754,7 +775,7 @@ export class InquiriesService {
           createdById: userId,
           stage: ProjectStage.GOVT_DOCS_SUBMITTED,
           status: FollowupStatus.DONE,
-          description: 'All KYC documents collected and uploaded. Ready for DISCOM portal application.',
+          description: 'Documents collected and uploaded.',
           committedDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
         },
       });
@@ -762,12 +783,12 @@ export class InquiriesService {
       return inquiry;
     });
 
-    await this.fcmService.sendToRole(
-      UserRole.PORTAL_USER,
-      `Docs Uploaded: ${inquiry.customerName}`,
-      `KYC documents uploaded for ${inquiry.followupId}. Please verify and apply for DISCOM SR Number.`,
-      `/portal/projects/${inquiry.id}`,
-    );
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: [UserRole.PORTAL_USER],
+      title: `Docs Uploaded: ${inquiry.customerName}`,
+      body: `Documents uploaded for ${inquiry.followupId}. Ready for Portal processing.`,
+      targetUrl: `/portal/projects/${inquiry.id}`,
+    });
 
     return updated;
   }

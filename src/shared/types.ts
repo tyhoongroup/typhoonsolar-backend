@@ -8,6 +8,8 @@ export enum UserRole {
   SALESPERSON = 'SALESPERSON',
   MATERIAL_MANAGER = 'MATERIAL_MANAGER', // Sohail bhai
   INSTALLATION_TEAM = 'INSTALLATION_TEAM',
+  FABRICATION_TEAM = 'FABRICATION_TEAM',
+  WIRING_TEAM = 'WIRING_TEAM',
   PORTAL_USER = 'PORTAL_USER',           // Rahul bhai
   ACCOUNTANT = 'ACCOUNTANT',             // Meera
   SERVICE_TECH = 'SERVICE_TECH'
@@ -26,8 +28,9 @@ export enum ProjectStage {
   METER_FILE_SUBMITTED = 'METER_FILE_SUBMITTED',     // Stage 10
   METER_STARTED = 'METER_STARTED',                   // Stage 11
   SUBSIDY_CLAIMED = 'SUBSIDY_CLAIMED',               // Stage 12
-  SUBSIDY_RECEIVED = 'SUBSIDY_RECEIVED',             // Stage 13
-  COMPLETED = 'COMPLETED'                            // Stage 14
+  SUBSIDY_DISBURSED = 'SUBSIDY_DISBURSED',           // Stage 13
+  SUBSIDY_RECEIVED = 'SUBSIDY_RECEIVED',             // Stage 14
+  COMPLETED = 'COMPLETED'                            // Stage 15
 }
 
 export enum FollowupStatus {

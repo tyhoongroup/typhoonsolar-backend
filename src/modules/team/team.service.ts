@@ -81,18 +81,106 @@ export class TeamService {
   async getMemberDetail(memberId: string) {
     const member = await this.prisma.user.findUnique({
       where: { id: memberId },
-      include: {
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        assignedInquiries: {
+          include: {
+            followups: { orderBy: { createdAt: 'desc' }, take: 5 },
+          },
+          orderBy: { updatedAt: 'desc' },
+        },
         createdFollowups: {
           orderBy: { committedDate: 'asc' },
-          take: 10,
+          take: 50,
           include: {
-            inquiry: { select: { id: true, followupId: true, customerName: true } },
+            inquiry: {
+              select: {
+                id: true,
+                followupId: true,
+                customerName: true,
+                city: true,
+                requestedKw: true,
+                currentStage: true,
+                updatedAt: true,
+              },
+            },
           },
         },
       },
     });
     if (!member) throw new NotFoundException('Team member not found.');
-    return member;
+
+    const now = new Date();
+    const projectMap = new Map<string, any>();
+
+    for (const f of member.createdFollowups) {
+      if (!f.inquiry) continue;
+      const pid = f.inquiry.followupId;
+      if (!projectMap.has(pid)) {
+        const isDone = f.status === FollowupStatus.DONE || f.inquiry.currentStage === 'COMPLETED';
+        const isOverdue = !isDone && (f.isOverdue || new Date(f.committedDate) < now);
+        projectMap.set(pid, {
+          inquiryId: f.inquiry.id,
+          followupId: pid,
+          customerName: f.inquiry.customerName,
+          city: f.inquiry.city,
+          requestedKw: Number(f.inquiry.requestedKw),
+          currentStage: f.inquiry.currentStage,
+          memberStage: f.stage,
+          stageStatus: isDone ? 'COMPLETED' : isOverdue ? 'DUE' : 'PENDING',
+          committedDate: f.committedDate,
+          followups: [],
+        });
+      }
+      projectMap.get(pid).followups.push({
+        id: f.id,
+        stage: f.stage,
+        status: f.status,
+        description: f.description,
+        committedDate: f.committedDate,
+        isOverdue: f.isOverdue,
+        createdAt: f.createdAt,
+      });
+    }
+
+    for (const inq of member.assignedInquiries) {
+      const pid = inq.followupId;
+      if (!projectMap.has(pid)) {
+        const isDone = inq.currentStage === 'COMPLETED' || inq.currentStage === 'DEAL_CLOSED';
+        projectMap.set(pid, {
+          inquiryId: inq.id,
+          followupId: pid,
+          customerName: inq.customerName,
+          city: inq.city,
+          requestedKw: Number(inq.requestedKw),
+          currentStage: inq.currentStage,
+          memberStage: inq.currentStage,
+          stageStatus: isDone ? 'COMPLETED' : 'PENDING',
+          committedDate: inq.updatedAt,
+          followups: inq.followups,
+        });
+      }
+    }
+
+    const allProjects = Array.from(projectMap.values());
+    const activeProjects = allProjects.filter((p) => p.stageStatus !== 'COMPLETED');
+    const completedProjects = allProjects.filter((p) => p.stageStatus === 'COMPLETED');
+
+    return {
+      id: member.id,
+      fullName: member.fullName,
+      phone: member.phone,
+      role: member.role,
+      isActive: member.isActive,
+      activeProjects,
+      completedProjects,
+      createdFollowups: member.createdFollowups,
+    };
   }
 
   async logTeamFollowup(dto: LogTeamFollowupDto, managerUserId: string) {

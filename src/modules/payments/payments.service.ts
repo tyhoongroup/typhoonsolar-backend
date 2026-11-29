@@ -185,12 +185,18 @@ export class PaymentsService {
         throw new NotFoundException('Milestone or target inquiry not found.');
       }
 
+      const newPaidAmount = Number(targetMilestone.paidAmount || 0) + Number(dto.amount);
+      const isFullyPaid = newPaidAmount >= Number(targetMilestone.amount);
+
       const savedMilestone = await tx.paymentMilestone.update({
         where: { id: targetMilestone.id },
         data: {
-          status: PaymentStatus.PAID,
+          paidAmount: newPaidAmount,
+          status: isFullyPaid ? PaymentStatus.PAID : PaymentStatus.DUE,
           paidAt: new Date(),
-          transactionRef: dto.transactionRef,
+          paymentMode: dto.paymentMode || targetMilestone.paymentMode,
+          transactionRef: dto.transactionRef || targetMilestone.transactionRef,
+          proofFilePath: dto.proofFilePath || targetMilestone.proofFilePath,
         },
         include: { inquiry: true },
       });
@@ -211,12 +217,11 @@ export class PaymentsService {
       return savedMilestone;
     });
 
-    await this.fcmService.sendToRole(
-      UserRole.OPS_MANAGER,
-      `Payment Received: ₹${dto.amount.toLocaleString('en-IN')}`,
-      `Received payment for ${milestone.inquiry.customerName} (${milestone.title}).`,
-      `/payments/${milestone.inquiryId}`,
-    );
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Payment Received: ₹${dto.amount.toLocaleString('en-IN')}`,
+      body: `Received payment for ${milestone.inquiry.customerName} (${milestone.title}).`,
+      targetUrl: `/payments/projects/${milestone.inquiry.followupId}`,
+    });
 
     return milestone;
   }

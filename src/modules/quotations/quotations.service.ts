@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { FcmNotificationService } from '../notifications/fcm.service';
 import { CalculateQuotationDto, SaveQuotationDto } from './dto/quotation.dto';
 import { SolarCalculator } from '../../shared';
 import { ProjectStage, FollowupStatus, UserRole } from '@prisma/client';
@@ -8,7 +9,10 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 @Injectable()
 export class QuotationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fcmService: FcmNotificationService,
+  ) {}
 
   calculate(dto: CalculateQuotationDto) {
     return SolarCalculator.calculate({
@@ -57,7 +61,7 @@ export class QuotationsService {
 
     const quotationNo = await this.generateNextQuotationNo();
 
-    return this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const quotation = await tx.quotation.upsert({
         where: { inquiryId: realId },
         update: {
@@ -78,6 +82,8 @@ export class QuotationsService {
           paybackPeriodYears: calc.paybackPeriodYears,
           co2ReductionTonnes: calc.co2ReductionTonnes,
           treesSavedAnnually: calc.treesSavedAnnually,
+          bomItems: dto.bomItems ?? undefined,
+          description: dto.description ?? undefined,
         },
         create: {
           quotationNo,
@@ -99,6 +105,8 @@ export class QuotationsService {
           paybackPeriodYears: calc.paybackPeriodYears,
           co2ReductionTonnes: calc.co2ReductionTonnes,
           treesSavedAnnually: calc.treesSavedAnnually,
+          bomItems: dto.bomItems ?? undefined,
+          description: dto.description ?? undefined,
         },
       });
 
@@ -120,6 +128,14 @@ export class QuotationsService {
 
       return quotation;
     });
+
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Quotation Sent: ${inquiry.followupId}`,
+      body: `${quotationNo} for ${inquiry.customerName} (${calc.plantCapacityKw} kW · Net ₹${calc.netCustomerCost.toLocaleString('en-IN')}).`,
+      targetUrl: `/inquiries/${inquiry.followupId}`,
+    }).catch(() => {});
+
+    return saved;
   }
 
   async findByInquiry(inquiryId: string) {

@@ -41,6 +41,21 @@ export class FcmNotificationService {
     targetUrl?: string;
     isUrgent?: boolean;
   }) {
+    // 1. Always persist in-app notification in PostgreSQL
+    try {
+      await this.prisma.notification.create({
+        data: {
+          userId: params.userId,
+          title: params.title,
+          body: params.body,
+          targetUrl: params.targetUrl || '/',
+          isUrgent: params.isUrgent ?? false,
+        },
+      });
+    } catch (dbErr) {
+      this.logger.warn(`Failed to persist in-app notification: ${dbErr}`);
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: params.userId },
       select: { fcmToken: true, fullName: true },
@@ -69,7 +84,7 @@ export class FcmNotificationService {
         headers: { Urgency: params.isUrgent ? 'high' : 'normal' },
         notification: {
           icon: '/icons/icon-192x192.png',
-          badge: '/icons/badge-72x72.png',
+          badge: '/icons/icon-192x192.png',
           vibrate: [200, 100, 200],
           requireInteraction: params.isUrgent ?? false,
         },
@@ -84,14 +99,62 @@ export class FcmNotificationService {
     }
   }
 
-  async sendToRole(role: UserRole, title: string, body: string, targetUrl?: string) {
+  async sendToRole(role: UserRole, title: string, body: string, targetUrl?: string, isUrgent = false) {
     const users = await this.prisma.user.findMany({
       where: { role, isActive: true },
       select: { id: true },
     });
 
     for (const u of users) {
-      await this.sendToUser({ userId: u.id, title, body, targetUrl });
+      await this.sendToUser({ userId: u.id, title, body, targetUrl, isUrgent });
+    }
+  }
+
+  /**
+   * Notify a specific target role (and/or specific user) AND always notify OPS_MANAGER + ADMIN.
+   */
+  async notifyWorkflowEvent(params: {
+    targetRoles?: UserRole[];
+    targetUserId?: string | null;
+    title: string;
+    body: string;
+    targetUrl?: string;
+    isUrgent?: boolean;
+  }) {
+    const notifiedUserIds = new Set<string>();
+
+    if (params.targetUserId) {
+      notifiedUserIds.add(params.targetUserId);
+      await this.sendToUser({
+        userId: params.targetUserId,
+        title: params.title,
+        body: params.body,
+        targetUrl: params.targetUrl,
+        isUrgent: params.isUrgent,
+      });
+    }
+
+    const rolesToNotify = new Set<UserRole>([
+      ...(params.targetRoles || []),
+      UserRole.OPS_MANAGER,
+      UserRole.ADMIN,
+    ]);
+
+    const roleUsers = await this.prisma.user.findMany({
+      where: { role: { in: Array.from(rolesToNotify) }, isActive: true },
+      select: { id: true },
+    });
+
+    for (const u of roleUsers) {
+      if (notifiedUserIds.has(u.id)) continue;
+      notifiedUserIds.add(u.id);
+      await this.sendToUser({
+        userId: u.id,
+        title: params.title,
+        body: params.body,
+        targetUrl: params.targetUrl,
+        isUrgent: params.isUrgent,
+      });
     }
   }
 }

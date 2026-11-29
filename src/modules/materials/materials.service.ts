@@ -49,6 +49,8 @@ export class MaterialsService {
       include: {
         assignedSalesperson: { select: { fullName: true, phone: true } },
         materialDispatch: true,
+        quotation: { select: { bomItems: true, quotationNo: true } },
+        installationJob: true,
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -81,10 +83,12 @@ export class MaterialsService {
     const realInquiryId = inquiry.id;
     const staffId = await this.resolveStaffId(storeUserId, inquiry.assignedSalespersonId);
 
-    return this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const dispatch = await tx.materialDispatch.upsert({
         where: { inquiryId: realInquiryId },
         update: {
+          challanNo: dto.challanNo ?? undefined,
+          bomItems: dto.bomItems ?? undefined,
           inverterSerialNo: dto.inverterSerialNo,
           panelSerialNumbers: dto.panelSerialNumbers,
           scheduledUnloadDate: new Date(dto.scheduledUnloadDate),
@@ -92,6 +96,8 @@ export class MaterialsService {
         },
         create: {
           inquiryId: realInquiryId,
+          challanNo: dto.challanNo ?? `CH-${inquiry.followupId}`,
+          bomItems: dto.bomItems ?? undefined,
           inverterSerialNo: dto.inverterSerialNo,
           panelSerialNumbers: dto.panelSerialNumbers,
           scheduledUnloadDate: new Date(dto.scheduledUnloadDate),
@@ -105,7 +111,7 @@ export class MaterialsService {
           createdById: staffId,
           stage: ProjectStage.MATERIAL_PLANNED,
           status: FollowupStatus.ON_TRACK,
-          description: `Material planned. Delivery scheduled for ${new Date(dto.scheduledUnloadDate).toLocaleDateString('en-IN')}. Amount due: ₹${dto.amountDueOnUnload.toLocaleString('en-IN')}.`,
+          description: `Challan/BOM planned. Delivery scheduled for ${new Date(dto.scheduledUnloadDate).toLocaleDateString('en-IN')}. Amount due: ₹${dto.amountDueOnUnload.toLocaleString('en-IN')}.`,
           committedDate: new Date(dto.scheduledUnloadDate),
         },
       });
@@ -117,6 +123,14 @@ export class MaterialsService {
 
       return dispatch;
     });
+
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Material Challan Planned: ${inquiry.followupId}`,
+      body: `Challan & delivery scheduled for ${inquiry.customerName}.`,
+      targetUrl: `/material/projects/${inquiry.followupId}`,
+    }).catch(() => {});
+
+    return saved;
   }
 
   async uploadUnloadProof(dto: UploadUnloadProofDto, storeUserId: string) {
@@ -130,18 +144,20 @@ export class MaterialsService {
     const realInquiryId = inquiry.id;
     const staffId = await this.resolveStaffId(storeUserId, inquiry.assignedSalespersonId);
 
+    const unloadDate = dto.actualUnloadedDate ? new Date(dto.actualUnloadedDate) : new Date();
+
     const dispatch = await this.prisma.$transaction(async (tx) => {
       const savedDispatch = await tx.materialDispatch.upsert({
         where: { inquiryId: realInquiryId },
         update: {
-          actualUnloadedDate: new Date(),
+          actualUnloadedDate: unloadDate,
           unloadPhotos: dto.unloadPhotos,
         },
         create: {
           inquiryId: realInquiryId,
-          scheduledUnloadDate: new Date(),
+          scheduledUnloadDate: unloadDate,
           amountDueOnUnload: 0,
-          actualUnloadedDate: new Date(),
+          actualUnloadedDate: unloadDate,
           unloadPhotos: dto.unloadPhotos,
         },
       });
@@ -165,20 +181,20 @@ export class MaterialsService {
       return savedDispatch;
     });
 
-    // Notify Accounts and Installation team
-    await this.fcmService.sendToRole(
-      UserRole.ACCOUNTANT,
-      `Material Unloaded: Collect 1st Payment`,
-      `Solar materials unloaded at site. Please follow up with customer to collect 1st milestone payment.`,
-      `/payments`,
-    );
+    // Notify Accounts, Fabrication, Wiring, and Ops Manager
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: [UserRole.ACCOUNTANT],
+      title: `Material Unloaded: Collect Payment (${inquiry.followupId})`,
+      body: `Materials unloaded for ${inquiry.customerName}. Please collect unload milestone payment.`,
+      targetUrl: `/payments/projects/${inquiry.followupId}`,
+    });
 
-    await this.fcmService.sendToRole(
-      UserRole.INSTALLATION_TEAM,
-      `Site Ready for Installation`,
-      `Materials unloaded on site. Please dispatch installation team.`,
-      `/installation`,
-    );
+    await this.fcmService.notifyWorkflowEvent({
+      targetRoles: [UserRole.FABRICATION_TEAM, UserRole.WIRING_TEAM, UserRole.INSTALLATION_TEAM],
+      title: `Site Ready for Installation (${inquiry.followupId})`,
+      body: `Materials unloaded at ${inquiry.customerName} (${inquiry.city}). Ready for fabrication & wiring.`,
+      targetUrl: `/fabrication`,
+    });
 
     return dispatch;
   }
@@ -224,16 +240,31 @@ export class MaterialsService {
 
     const staffId = await this.resolveStaffId(userId, inquiry.assignedSalespersonId);
 
-    return this.prisma.followupLog.create({
-      data: {
-        inquiryId: inquiry.id,
-        createdById: staffId,
-        stage: ProjectStage.INSTALLATION_DONE,
-        status: FollowupStatus.DONE,
-        description: 'Installation roof photos verified by Material Planning & Warehouse lead. Quality check passed.',
-        committedDate: new Date(),
-      },
+    const log = await this.prisma.$transaction(async (tx) => {
+      await tx.materialDispatch.updateMany({
+        where: { inquiryId: inquiry.id },
+        data: { isInstallVerified: true, installVerifiedAt: new Date() },
+      });
+
+      return tx.followupLog.create({
+        data: {
+          inquiryId: inquiry.id,
+          createdById: staffId,
+          stage: ProjectStage.INSTALLATION_DONE,
+          status: FollowupStatus.DONE,
+          description: 'Installation roof photos verified by Material Planning & Warehouse lead. Quality check passed.',
+          committedDate: new Date(),
+        },
+      });
     });
+
+    await this.fcmService.notifyWorkflowEvent({
+      title: `Installation Verified: ${inquiry.followupId}`,
+      body: `Material Planning verified installation photos for ${inquiry.customerName}.`,
+      targetUrl: `/material/projects/${inquiry.followupId}`,
+    }).catch(() => {});
+
+    return log;
   }
 }
 

@@ -13,6 +13,8 @@ enum UserRole {
   SALESPERSON
   MATERIAL_MANAGER   // Sohail bhai
   INSTALLATION_TEAM
+  FABRICATION_TEAM
+  WIRING_TEAM
   PORTAL_USER        // Rahul bhai
   ACCOUNTANT         // Meera
   SERVICE_TECH
@@ -31,8 +33,9 @@ enum ProjectStage {
   METER_FILE_SUBMITTED   // Stage 10 (GEB submission)
   METER_STARTED          // Stage 11 (Bidirectional meter live)
   SUBSIDY_CLAIMED        // Stage 12 (PM Surya Ghar portal claim)
-  SUBSIDY_RECEIVED       // Stage 13 (Credited into customer bank)
-  COMPLETED              // Stage 14 (Bill delivered & feedback)
+  SUBSIDY_DISBURSED      // Stage 13 (Subsidy disbursed)
+  SUBSIDY_RECEIVED       // Stage 14 (Credited into customer bank)
+  COMPLETED              // Stage 15 (Bill delivered & feedback)
 }
 
 enum FollowupStatus {
@@ -77,6 +80,7 @@ model User {
   assignedInquiries  Inquiry[]          @relation("SalespersonInquiries")
   createdFollowups   FollowupLog[]      @relation("UserFollowups")
   assignedTickets    ServiceTicket[]    @relation("TechnicianTickets")
+  notifications      Notification[]
 
   @@index([role, isActive])
 }
@@ -86,8 +90,12 @@ model Inquiry {
   followupId            String        @unique @db.VarChar(20) // e.g. "F-1024"
   customerName          String        @db.VarChar(150)
   customerPhone         String        @db.VarChar(15)
+  email                 String?       @db.VarChar(150)
   address               String        @db.Text
   city                  String        @db.VarChar(100)
+  state                 String?       @db.VarChar(100)
+  pincode               String?       @db.VarChar(10)
+  structureType         String?       @db.VarChar(50)
   requestedKw           Decimal       @db.Decimal(5, 2)
   meterPhase            String        @db.VarChar(20)   // 'Single Phase' or 'Three Phase'
   isUrgent              Boolean       @default(false)
@@ -166,6 +174,8 @@ model Quotation {
   co2ReductionTonnes  Int
   treesSavedAnnually  Int
 
+  bomItems            Json?
+  description         String?   @db.Text
   pdfFilePath         String?   @db.VarChar(255)
   createdAt           DateTime  @default(now()) @db.Timestamptz
 }
@@ -187,7 +197,8 @@ model CustomerDocument {
   inquiryId     String    @db.Uuid
   inquiry       Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   
-  docType       String    @db.VarChar(50) // 'LIGHT_BILL', 'AADHAAR', 'CHEQUE_PASSBOOK', 'PHOTO'
+  docType       String    @db.VarChar(50) // 'LIGHT_BILL', 'AADHAAR', 'CHEQUE_PASSBOOK', 'PHOTO', 'METER_FILE', 'CUSTOM'
+  title         String?   @db.VarChar(150)
   filePath      String    @db.VarChar(255)
   isVerified    Boolean   @default(false)
   uploadedAt    DateTime  @default(now()) @db.Timestamptz
@@ -200,6 +211,8 @@ model MaterialDispatch {
   inquiryId           String    @unique @db.Uuid
   inquiry             Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   
+  challanNo           String?   @db.VarChar(50)
+  bomItems            Json?
   inverterSerialNo    String?   @db.VarChar(100)
   panelSerialNumbers  Json?
   scheduledUnloadDate DateTime? @db.Date
@@ -207,6 +220,8 @@ model MaterialDispatch {
   amountDueOnUnload   Decimal   @db.Decimal(12, 2)
   unloadPhotos        String[]
   isVerifiedByStore   Boolean   @default(false)
+  isInstallVerified   Boolean   @default(false)
+  installVerifiedAt   DateTime? @db.Timestamptz
   updatedAt           DateTime  @updatedAt @db.Timestamptz
 }
 
@@ -215,14 +230,22 @@ model InstallationJob {
   inquiryId           String    @unique @db.Uuid
   inquiry             Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   
-  structureDone       Boolean   @default(false)
-  structurePhotos     String[]
-  panelsMounted       Boolean   @default(false)
-  wiringDone          Boolean   @default(false)
-  earthingSystemCheck Boolean   @default(false)
+  fabricationArrivedAt   DateTime? @db.Timestamptz
+  structureDone          Boolean   @default(false)
+  structurePhotos        String[]
+  fabricationCompletedAt DateTime? @db.Timestamptz
+
+  wiringArrivedAt        DateTime? @db.Timestamptz
+  panelsMounted          Boolean   @default(false)
+  wiringDone             Boolean   @default(false)
+  earthingSystemCheck    Boolean   @default(false)
+  wiringPhotos           String[]
+  earthingPhotos         String[]
+  inverterPhotos         String[]
   
   installedInverterSerial String? @db.VarChar(100)
   installedPanelSerials   Json?
+  wiringCompletedAt       DateTime? @db.Timestamptz
   completedAt             DateTime? @db.Timestamptz
 }
 
@@ -232,7 +255,9 @@ model PortalApplication {
   inquiry             Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   
   portalType          String    @default("NATIONAL_PORTAL") @db.VarChar(50)
+  docsUploadedAt      DateTime? @db.Date
   srNumber            String?   @db.VarChar(100)
+  srReceiptPath       String?   @db.VarChar(255)
   docsSubmittedDate   DateTime? @db.Date
   srNumberIssuedDate  DateTime? @db.Date
   
@@ -241,6 +266,8 @@ model PortalApplication {
   meterStartDate      DateTime? @db.Date
   
   subsidyStatus       String    @default("PENDING") @db.VarChar(50)
+  subsidyClaimedDate  DateTime? @db.Date
+  subsidyDisbursedDate DateTime? @db.Date
   subsidyQueryNo      String?   @db.VarChar(50)
   subsidyQueryDesc    String?   @db.Text
   subsidyReceivedDate DateTime? @db.Date
@@ -254,10 +281,13 @@ model PaymentMilestone {
   milestoneType   PaymentMilestoneType
   title           String                @db.VarChar(100)
   amount          Decimal               @db.Decimal(12, 2)
+  paidAmount      Decimal               @default(0) @db.Decimal(12, 2)
   status          PaymentStatus         @default(PENDING)
   dueDate         DateTime?             @db.Date
   paidAt          DateTime?             @db.Timestamptz
+  paymentMode     String?               @db.VarChar(50)
   transactionRef  String?               @db.VarChar(100)
+  proofFilePath   String?               @db.VarChar(255)
 
   @@index([inquiryId, status])
 }
@@ -269,6 +299,8 @@ model ServiceTicket {
   inquiry             Inquiry       @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   
   issueType           String        @db.VarChar(100)
+  description         String?       @db.Text
+  customerRemark      String?       @db.Text
   isUrgent            Boolean       @default(false)
   status              TicketStatus  @default(LOGGED)
   
@@ -278,6 +310,7 @@ model ServiceTicket {
   partsUsed           String[]
   daysToResolve       Int?          @default(1)
   isChargeable        Boolean       @default(false)
+  repairCost          Decimal?      @db.Decimal(10, 2)
   repairPhotos        String[]
   resolvedAt          DateTime?     @db.Timestamptz
   createdAt           DateTime      @default(now()) @db.Timestamptz
@@ -292,5 +325,19 @@ model CustomerFeedback {
   tags        String[]
   comments    String?   @db.Text
   submittedAt DateTime  @default(now()) @db.Timestamptz
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @db.VarChar(200)
+  body      String   @db.Text
+  targetUrl String?  @db.VarChar(255)
+  isUrgent  Boolean  @default(false)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([userId, isRead, createdAt])
 }
 

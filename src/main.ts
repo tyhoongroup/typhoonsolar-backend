@@ -2,6 +2,9 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
+import * as express from 'express';
+import * as path from 'path';
+import * as fs from 'fs';
 const cookieParser = require('cookie-parser');
 import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
@@ -17,8 +20,13 @@ async function bootstrap() {
     }),
   );
 
-  // 2. Cookie Parser
+  // 2. Cookie Parser & Static Uploads
   app.use(cookieParser());
+  const uploadDir = process.env.UPLOAD_BASE_PATH || path.join(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadDir));
 
   // 3. CORS Configuration
   const allowedOrigins = [

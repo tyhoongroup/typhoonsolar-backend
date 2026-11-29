@@ -24,4 +24,8 @@ export class RecordPaymentDto {
   @IsString()
   @IsOptional()
   transactionRef?: string;
+
+  @IsString()
+  @IsOptional()
+  proofFilePath?: string;
 }

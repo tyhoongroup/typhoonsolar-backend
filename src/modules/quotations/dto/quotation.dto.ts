@@ -24,6 +24,13 @@ export class CalculateQuotationDto {
   @IsNumber()
   @IsOptional()
   stateSubsidy?: number;
+
+  @IsOptional()
+  bomItems?: any;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
 }
 
 export class SaveQuotationDto {
@@ -62,5 +69,12 @@ export class SaveQuotationDto {
   @IsNumber()
   @IsOptional()
   stateSubsidy?: number;
+
+  @IsOptional()
+  bomItems?: any;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
 }
 

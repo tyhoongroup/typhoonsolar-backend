@@ -45,6 +45,10 @@ export class CreateInquiryDto {
   @IsString()
   @IsOptional()
   assignedSalespersonId?: string;
+
+  @IsString()
+  @IsOptional()
+  structureType?: string;
 }
 
 export class AssignSalespersonDto {
@@ -147,6 +151,10 @@ export class UpdateInquiryDto {
   @IsOptional()
   @IsEnum(ProjectStage)
   currentStage?: ProjectStage;
+
+  @IsOptional()
+  @IsString()
+  structureType?: string;
 }
 
 export class InquiryFilterDto {
@@ -175,6 +183,10 @@ export class UploadDocumentItemDto {
   @IsString()
   @IsNotEmpty()
   docType: string;
+
+  @IsString()
+  @IsOptional()
+  title?: string;
 
   @IsString()
   @IsNotEmpty()

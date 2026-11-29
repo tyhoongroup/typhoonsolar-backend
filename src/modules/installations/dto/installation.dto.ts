@@ -1,9 +1,19 @@
 import { IsNotEmpty, IsBoolean, IsOptional, IsString } from 'class-validator';
 
-export class UpdateJobProofDto {
+export class ArriveJobDto {
   @IsString()
   @IsNotEmpty()
-  inquiryId: string;
+  type: 'fabrication' | 'wiring';
+}
+
+export class UpdateJobProofDto {
+  @IsString()
+  @IsOptional()
+  inquiryId?: string;
+
+  @IsString()
+  @IsOptional()
+  type?: 'fabrication' | 'wiring';
 
   @IsBoolean()
   @IsOptional()
@@ -24,6 +34,18 @@ export class UpdateJobProofDto {
   @IsBoolean()
   @IsOptional()
   earthingSystemCheck?: boolean;
+
+  @IsString({ each: true })
+  @IsOptional()
+  wiringPhotos?: string[];
+
+  @IsString({ each: true })
+  @IsOptional()
+  earthingPhotos?: string[];
+
+  @IsString({ each: true })
+  @IsOptional()
+  inverterPhotos?: string[];
 
   @IsString()
   @IsOptional()

@@ -14,6 +14,7 @@ import { ServiceModule } from './modules/service/service.module';
 import { TeamModule } from './modules/team/team.module';
 import { CustomerModule } from './modules/customer-portal/customer.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     TeamModule,
     CustomerModule,
     NotificationsModule,
+    UploadsModule,
   ],
   controllers: [HealthController],
 })

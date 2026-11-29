@@ -60,38 +60,54 @@ export class InstallationsService {
     return inquiry;
   }
 
-  async updateJobProof(dto: UpdateJobProofDto, techUserId: string) {
-    let inquiry = await this.prisma.inquiry.findFirst({
-      where: this.getInquiryWhere(dto.inquiryId),
+  async markArrived(inquiryId: string, type: 'fabrication' | 'wiring', techUserId: string) {
+    const inquiry = await this.prisma.inquiry.findFirst({
+      where: this.getInquiryWhere(inquiryId),
+    });
+    if (!inquiry) throw new NotFoundException('Inquiry not found.');
+
+    const now = new Date();
+    const field = type === 'fabrication' ? { fabricationArrivedAt: now } : { wiringArrivedAt: now };
+
+    const job = await this.prisma.installationJob.upsert({
+      where: { inquiryId: inquiry.id },
+      update: field,
+      create: {
+        inquiryId: inquiry.id,
+        ...field,
+      },
     });
 
-    if (!inquiry) {
-      const defaultUser = await this.prisma.user.findFirst({
-        where: { role: { in: [UserRole.OPS_MANAGER, UserRole.ADMIN] } },
-      });
-      inquiry = await this.prisma.inquiry.create({
-        data: {
-          followupId: dto.inquiryId,
-          customerName: 'Solar Customer',
-          customerPhone: '9825012345',
-          city: 'Anand',
-          address: 'Main Road',
-          requestedKw: 6.0,
-          meterPhase: 'single phase',
-          currentStage: ProjectStage.INSTALLATION_DONE,
-          assignedSalespersonId: defaultUser?.id,
-        },
-      });
-    }
+    await this.fcmService.notifyWorkflowEvent({
+      title: `${type === 'fabrication' ? 'Fabrication' : 'Wiring'} Team Arrived: ${inquiry.followupId}`,
+      body: `Team arrived at ${inquiry.customerName} (${inquiry.city}).`,
+      targetUrl: `/${type}/projects/${inquiry.followupId}`,
+    }).catch(() => {});
+
+    return job;
+  }
+
+  async updateJobProof(dto: UpdateJobProofDto, techUserId: string) {
+    const inquiry = await this.prisma.inquiry.findFirst({
+      where: this.getInquiryWhere(dto.inquiryId || ''),
+      include: { installationJob: true },
+    });
+    if (!inquiry) throw new NotFoundException('Inquiry not found.');
 
     const realInquiryId = inquiry.id;
     const staffId = await this.resolveStaffId(techUserId, inquiry.assignedSalespersonId);
+    const existing = inquiry.installationJob;
 
+    const mergedStructureDone = dto.structureDone ?? existing?.structureDone ?? false;
+    const mergedPanelsMounted = dto.panelsMounted ?? existing?.panelsMounted ?? false;
+    const mergedWiringDone = dto.wiringDone ?? existing?.wiringDone ?? false;
+    const mergedEarthingDone = dto.earthingSystemCheck ?? existing?.earthingSystemCheck ?? false;
+
+    const isFabricationComplete = dto.type === 'fabrication' && mergedStructureDone;
+    const isWiringComplete =
+      dto.type === 'wiring' && mergedPanelsMounted && mergedWiringDone && mergedEarthingDone;
     const isAllCompleted =
-      (dto.structureDone || false) &&
-      (dto.panelsMounted || false) &&
-      (dto.wiringDone || false) &&
-      (dto.earthingSystemCheck || false);
+      mergedStructureDone && mergedPanelsMounted && mergedWiringDone && mergedEarthingDone;
 
     const job = await this.prisma.$transaction(async (tx) => {
       const data: any = {};
@@ -100,9 +116,18 @@ export class InstallationsService {
       if (dto.panelsMounted !== undefined) data.panelsMounted = dto.panelsMounted;
       if (dto.wiringDone !== undefined) data.wiringDone = dto.wiringDone;
       if (dto.earthingSystemCheck !== undefined) data.earthingSystemCheck = dto.earthingSystemCheck;
+      if (dto.wiringPhotos) data.wiringPhotos = dto.wiringPhotos;
+      if (dto.earthingPhotos) data.earthingPhotos = dto.earthingPhotos;
+      if (dto.inverterPhotos) data.inverterPhotos = dto.inverterPhotos;
       if (dto.installedInverterSerial) data.installedInverterSerial = dto.installedInverterSerial;
       if (dto.installedPanelSerials) data.installedPanelSerials = dto.installedPanelSerials;
 
+      if (isFabricationComplete && !existing?.fabricationCompletedAt) {
+        data.fabricationCompletedAt = new Date();
+      }
+      if (isWiringComplete && !existing?.wiringCompletedAt) {
+        data.wiringCompletedAt = new Date();
+      }
       if (isAllCompleted) {
         data.completedAt = new Date();
       }
@@ -116,7 +141,20 @@ export class InstallationsService {
         },
       });
 
-      if (isAllCompleted) {
+      if (isFabricationComplete) {
+        await tx.followupLog.create({
+          data: {
+            inquiryId: realInquiryId,
+            createdById: staffId,
+            stage: inquiry.currentStage,
+            status: FollowupStatus.DONE,
+            description: `Fabrication / structure installation completed with proof photos.`,
+            committedDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+
+      if (isAllCompleted || isWiringComplete) {
         await tx.inquiry.update({
           where: { id: realInquiryId },
           data: { currentStage: ProjectStage.INSTALLATION_DONE },
@@ -128,7 +166,7 @@ export class InstallationsService {
             createdById: staffId,
             stage: ProjectStage.INSTALLATION_DONE,
             status: FollowupStatus.DONE,
-            description: `Rooftop installation completed. Structure, panels, wiring, and earthing verified. Ready for GEB net-metering file.`,
+            description: `Installation completed (structure, panels, wiring & earthing). Ready for GEB net-meter file.`,
             committedDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
           },
         });
@@ -137,13 +175,22 @@ export class InstallationsService {
       return savedJob;
     });
 
-    if (isAllCompleted) {
-      await this.fcmService.sendToRole(
-        UserRole.PORTAL_USER,
-        `Installation Done: Prepare Meter File`,
-        `Rooftop solar installation completed. Please prepare and submit GEB net-meter file.`,
-        `/portal`,
-      );
+    if (isFabricationComplete) {
+      await this.fcmService.notifyWorkflowEvent({
+        targetRoles: [UserRole.WIRING_TEAM, UserRole.MATERIAL_MANAGER],
+        title: `Fabrication Done: ${inquiry.followupId}`,
+        body: `Structure work done for ${inquiry.customerName}. Ready for wiring & verification.`,
+        targetUrl: `/wiring/projects/${inquiry.followupId}`,
+      }).catch(() => {});
+    }
+
+    if (isAllCompleted || isWiringComplete) {
+      await this.fcmService.notifyWorkflowEvent({
+        targetRoles: [UserRole.PORTAL_USER, UserRole.MATERIAL_MANAGER],
+        title: `Installation Done: ${inquiry.followupId}`,
+        body: `Installation completed for ${inquiry.customerName}. Portal team can prepare meter file.`,
+        targetUrl: `/portal/projects/${inquiry.followupId}`,
+      }).catch(() => {});
     }
 
     return job;

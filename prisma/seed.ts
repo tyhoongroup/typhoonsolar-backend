@@ -19,7 +19,8 @@ async function main() {
     { phone: '9000000005', fullName: 'Sohail bhai (Material Manager)', role: UserRole.MATERIAL_MANAGER },
     { phone: '9000000006', fullName: 'Rahul bhai (Portal User)', role: UserRole.PORTAL_USER },
     { phone: '9000000007', fullName: 'Meera (Accountant)', role: UserRole.ACCOUNTANT },
-    { phone: '9000000008', fullName: 'Irfan (Installation Lead)', role: UserRole.INSTALLATION_TEAM },
+    { phone: '9000000008', fullName: 'Irfan (Fabrication Lead)', role: UserRole.FABRICATION_TEAM },
+    { phone: '9000000010', fullName: 'Salman (Wiring Lead)', role: UserRole.WIRING_TEAM },
     { phone: '9000000009', fullName: 'Zakir (Service Technician)', role: UserRole.SERVICE_TECH },
   ];
 
