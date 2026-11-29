@@ -193,6 +193,10 @@ export class UploadDocumentItemDto {
   title?: string;
 
   @IsString()
+  @IsOptional()
+  description?: string;
+
+  @IsString()
   @IsNotEmpty()
   filePath: string;
 }

@@ -758,6 +758,7 @@ export class InquiriesService {
               inquiryId: realId,
               docType: doc.docType,
               title: doc.title || doc.docType,
+              description: doc.description || null,
               filePath: doc.filePath,
               isVerified: true,
             },

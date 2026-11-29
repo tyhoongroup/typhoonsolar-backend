@@ -15,9 +15,12 @@ export class PortalService {
 
   private getInquiryWhere(idOrFollowupId: string) {
     if (!idOrFollowupId) return { followupId: '__none__' };
-    return UUID_REGEX.test(idOrFollowupId)
-      ? { OR: [{ id: idOrFollowupId }, { followupId: idOrFollowupId }] }
-      : { followupId: idOrFollowupId };
+    const normalized = idOrFollowupId.startsWith('TYP-')
+      ? `F-${idOrFollowupId.replace(/^TYP-\d{4}-/, '')}`
+      : idOrFollowupId;
+    return UUID_REGEX.test(normalized)
+      ? { OR: [{ id: normalized }, { followupId: normalized }] }
+      : { followupId: normalized };
   }
 
   private async resolveStaffId(portalUserId: string, fallbackId?: string | null): Promise<string> {

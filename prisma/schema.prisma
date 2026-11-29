@@ -199,6 +199,7 @@ model CustomerDocument {
   
   docType       String    @db.VarChar(50) // 'LIGHT_BILL', 'AADHAAR', 'CHEQUE_PASSBOOK', 'PHOTO', 'METER_FILE', 'CUSTOM'
   title         String?   @db.VarChar(150)
+  description   String?   @db.Text
   filePath      String    @db.VarChar(255)
   isVerified    Boolean   @default(false)
   uploadedAt    DateTime  @default(now()) @db.Timestamptz
