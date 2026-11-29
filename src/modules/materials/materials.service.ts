@@ -15,10 +15,14 @@ export class MaterialsService {
   ) {}
 
   private getInquiryWhere(inquiryId: string) {
-    if (UUID_REGEX.test(inquiryId)) {
-      return { OR: [{ id: inquiryId }, { followupId: inquiryId }] };
+    if (!inquiryId) return { followupId: '__none__' };
+    const normalized = inquiryId.startsWith('TYP-')
+      ? `F-${inquiryId.replace(/^TYP-\d{4}-/, '')}`
+      : inquiryId;
+    if (UUID_REGEX.test(normalized)) {
+      return { OR: [{ id: normalized }, { followupId: normalized }] };
     }
-    return { followupId: inquiryId };
+    return { followupId: normalized };
   }
 
   private async resolveStaffId(userId?: string | null, fallbackId?: string | null): Promise<string> {

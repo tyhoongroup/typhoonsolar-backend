@@ -12,6 +12,7 @@ enum UserRole {
   OPS_MANAGER
   SALESPERSON
   MATERIAL_MANAGER   // Sohail bhai
+  STOCK_MANAGER      // Stock & Inventory Manager
   INSTALLATION_TEAM
   FABRICATION_TEAM
   WIRING_TEAM
@@ -340,5 +341,22 @@ model Notification {
   createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([userId, isRead, createdAt])
+}
+
+model InventoryItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  category    String   @db.VarChar(80)
+  brand       String?  @db.VarChar(80)
+  subcategory String?  @db.VarChar(80)
+  name        String   @db.VarChar(150)
+  description String?  @db.Text
+  unit        String   @default("No") @db.VarChar(20)
+  unitPrice   Decimal  @default(0) @db.Decimal(12, 2)
+  stockQty    Int      @default(0)
+  minStock    Int      @default(5)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  @@index([category, brand, subcategory])
 }
 

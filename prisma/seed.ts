@@ -22,6 +22,7 @@ async function main() {
     { phone: '9000000008', fullName: 'Irfan (Fabrication Lead)', role: UserRole.FABRICATION_TEAM },
     { phone: '9000000010', fullName: 'Salman (Wiring Lead)', role: UserRole.WIRING_TEAM },
     { phone: '9000000009', fullName: 'Zakir (Service Technician)', role: UserRole.SERVICE_TECH },
+    { phone: '9000000011', fullName: 'Vikram (Stock Manager)', role: UserRole.STOCK_MANAGER },
   ];
 
   for (const u of users) {
