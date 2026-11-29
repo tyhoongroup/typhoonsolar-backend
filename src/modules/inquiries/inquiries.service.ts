@@ -42,11 +42,11 @@ export class InquiriesService {
     }
   }
 
-  private getInquiryWhere(idOrFollowupId: string) {
-    if (!idOrFollowupId) return { followupId: '__none__' };
-    return UUID_REGEX.test(idOrFollowupId)
-      ? { OR: [{ id: idOrFollowupId }, { followupId: idOrFollowupId }] }
-      : { followupId: idOrFollowupId };
+  private getInquiryWhere(idOrCode: string) {
+    if (!idOrCode) return { followupId: '__none__' };
+    return UUID_REGEX.test(idOrCode)
+      ? { OR: [{ id: idOrCode }, { followupId: idOrCode }, { projectCode: idOrCode }] }
+      : { OR: [{ followupId: idOrCode }, { projectCode: idOrCode }] };
   }
 
   async create(dto: CreateInquiryDto, opsUserId: string) {
