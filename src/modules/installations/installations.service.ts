@@ -14,10 +14,14 @@ export class InstallationsService {
   ) {}
 
   private getInquiryWhere(inquiryId: string) {
-    if (UUID_REGEX.test(inquiryId)) {
-      return { OR: [{ id: inquiryId }, { followupId: inquiryId }] };
+    if (!inquiryId) return { followupId: '__none__' };
+    const normalized = inquiryId.startsWith('TYP-')
+      ? `F-${inquiryId.replace(/^TYP-\d{4}-/, '')}`
+      : inquiryId;
+    if (UUID_REGEX.test(normalized)) {
+      return { OR: [{ id: normalized }, { followupId: normalized }] };
     }
-    return { followupId: inquiryId };
+    return { followupId: normalized };
   }
 
   private async resolveStaffId(userId?: string | null, fallbackId?: string | null): Promise<string> {
@@ -54,6 +58,7 @@ export class InstallationsService {
       include: {
         installationJob: true,
         materialDispatch: true,
+        documents: true,
       },
     });
     if (!inquiry) throw new NotFoundException('Inquiry not found.');
@@ -177,19 +182,33 @@ export class InstallationsService {
 
     if (isFabricationComplete) {
       await this.fcmService.notifyWorkflowEvent({
-        targetRoles: [UserRole.WIRING_TEAM, UserRole.MATERIAL_MANAGER],
+        targetRoles: [UserRole.WIRING_TEAM],
         title: `Fabrication Done: ${inquiry.followupId}`,
-        body: `Structure work done for ${inquiry.customerName}. Ready for wiring & verification.`,
+        body: `Structure work done for ${inquiry.customerName}. Ready for wiring.`,
         targetUrl: `/wiring/projects/${inquiry.followupId}`,
+      }).catch(() => {});
+
+      await this.fcmService.notifyWorkflowEvent({
+        targetRoles: [UserRole.MATERIAL_MANAGER],
+        title: `Fabrication Done: ${inquiry.followupId}`,
+        body: `Fabrication photos uploaded for ${inquiry.customerName}.`,
+        targetUrl: `/material/projects/${inquiry.followupId}`,
       }).catch(() => {});
     }
 
     if (isAllCompleted || isWiringComplete) {
       await this.fcmService.notifyWorkflowEvent({
-        targetRoles: [UserRole.PORTAL_USER, UserRole.MATERIAL_MANAGER],
+        targetRoles: [UserRole.PORTAL_USER],
         title: `Installation Done: ${inquiry.followupId}`,
         body: `Installation completed for ${inquiry.customerName}. Portal team can prepare meter file.`,
         targetUrl: `/portal/projects/${inquiry.followupId}`,
+      }).catch(() => {});
+
+      await this.fcmService.notifyWorkflowEvent({
+        targetRoles: [UserRole.MATERIAL_MANAGER],
+        title: `Wiring & Installation Done: ${inquiry.followupId}`,
+        body: `Wiring & installation photos uploaded for ${inquiry.customerName}. Ready for Step 4 approval.`,
+        targetUrl: `/material/projects/${inquiry.followupId}`,
       }).catch(() => {});
     }
 

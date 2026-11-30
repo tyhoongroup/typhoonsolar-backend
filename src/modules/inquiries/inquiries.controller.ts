@@ -113,7 +113,16 @@ export class InquiriesController {
   }
 
   @Post(':id/documents')
-  @Roles(UserRole.ADMIN, UserRole.SALESPERSON, UserRole.OPS_MANAGER, UserRole.PORTAL_USER)
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.SALESPERSON,
+    UserRole.OPS_MANAGER,
+    UserRole.PORTAL_USER,
+    UserRole.MATERIAL_MANAGER,
+    UserRole.FABRICATION_TEAM,
+    UserRole.WIRING_TEAM,
+    UserRole.INSTALLATION_TEAM,
+  )
   async uploadDocuments(
     @Param('id') id: string,
     @Body() dto: UploadDocumentsDto,
