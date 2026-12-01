@@ -117,6 +117,7 @@ export class InstallationsService {
     const job = await this.prisma.$transaction(async (tx) => {
       const data: any = {};
       if (dto.structureDone !== undefined) data.structureDone = dto.structureDone;
+      if (dto.noOfBlocks !== undefined) data.noOfBlocks = dto.noOfBlocks;
       if (dto.structurePhotos) data.structurePhotos = dto.structurePhotos;
       if (dto.panelsMounted !== undefined) data.panelsMounted = dto.panelsMounted;
       if (dto.wiringDone !== undefined) data.wiringDone = dto.wiringDone;

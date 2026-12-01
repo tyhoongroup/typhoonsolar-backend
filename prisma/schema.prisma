@@ -234,6 +234,7 @@ model InstallationJob {
   
   fabricationArrivedAt   DateTime? @db.Timestamptz
   structureDone          Boolean   @default(false)
+  noOfBlocks             Int?
   structurePhotos        String[]
   fabricationCompletedAt DateTime? @db.Timestamptz
 

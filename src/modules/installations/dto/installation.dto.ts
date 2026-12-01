@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsBoolean, IsOptional, IsString, IsInt, Min } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class ArriveJobDto {
   @IsString()
@@ -18,6 +19,12 @@ export class UpdateJobProofDto {
   @IsBoolean()
   @IsOptional()
   structureDone?: boolean;
+
+  @IsInt()
+  @IsOptional()
+  @Type(() => Number)
+  @Min(1)
+  noOfBlocks?: number;
 
   @IsString({ each: true })
   @IsOptional()
