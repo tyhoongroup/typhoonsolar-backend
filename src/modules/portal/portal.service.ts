@@ -344,8 +344,14 @@ export class PortalService {
 
     await this.fcmService.notifyWorkflowEvent({
       targetRoles: dto.subsidyStatus === 'RECEIVED' ? [UserRole.ACCOUNTANT] : [],
-      title: `Subsidy ${dto.subsidyStatus}: ${inquiry.followupId}`,
-      body: `Subsidy status updated to ${dto.subsidyStatus} for ${inquiry.customerName}.`,
+      title:
+        dto.subsidyStatus === 'RECEIVED'
+          ? `Bill Filing Ready (Subsidy Received): ${inquiry.followupId}`
+          : `Subsidy ${dto.subsidyStatus}: ${inquiry.followupId}`,
+      body:
+        dto.subsidyStatus === 'RECEIVED'
+          ? `Subsidy received for ${inquiry.customerName}. Open Bill Filing to preview & save total PDF package.`
+          : `Subsidy status updated to ${dto.subsidyStatus} for ${inquiry.customerName}.`,
       targetUrl: dto.subsidyStatus === 'RECEIVED' ? `/payments/projects/${inquiry.followupId}` : `/portal/projects/${inquiry.followupId}`,
     });
 
@@ -380,6 +386,19 @@ export class PortalService {
     const staffId = await this.resolveStaffId(portalUserId, inquiry.assignedSalespersonId);
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.portalApplication.upsert({
+        where: { inquiryId: realInquiryId },
+        update: {
+          docsUploadedAt: new Date(),
+          docsSubmittedDate: new Date(),
+        },
+        create: {
+          inquiryId: realInquiryId,
+          docsUploadedAt: new Date(),
+          docsSubmittedDate: new Date(),
+        },
+      });
+
       await tx.inquiry.update({
         where: { id: realInquiryId },
         data: { currentStage: ProjectStage.GOVT_DOCS_SUBMITTED },
