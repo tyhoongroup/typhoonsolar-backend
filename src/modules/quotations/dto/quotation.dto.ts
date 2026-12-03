@@ -23,6 +23,14 @@ export class CalculateQuotationDto {
 
   @IsNumber()
   @IsOptional()
+  meterCharges?: number;
+
+  @IsNumber()
+  @IsOptional()
+  labourCharges?: number;
+
+  @IsNumber()
+  @IsOptional()
   stateSubsidy?: number;
 
   @IsOptional()
@@ -65,6 +73,14 @@ export class SaveQuotationDto {
   @IsNumber()
   @IsNotEmpty()
   grossCost: number;
+
+  @IsNumber()
+  @IsOptional()
+  meterCharges?: number;
+
+  @IsNumber()
+  @IsOptional()
+  labourCharges?: number;
 
   @IsNumber()
   @IsOptional()

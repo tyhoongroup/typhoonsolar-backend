@@ -343,10 +343,13 @@ export class PortalService {
     });
 
     await this.fcmService.notifyWorkflowEvent({
-      targetRoles: dto.subsidyStatus === 'RECEIVED' ? [UserRole.ACCOUNTANT] : [],
+      targetRoles:
+        dto.subsidyStatus === 'DISBURSED' || dto.subsidyStatus === 'RECEIVED'
+          ? [UserRole.ACCOUNTANT]
+          : [],
       title:
-        dto.subsidyStatus === 'RECEIVED'
-          ? `Bill Filing Ready (Subsidy Received): ${inquiry.followupId}`
+        dto.subsidyStatus === 'DISBURSED' || dto.subsidyStatus === 'RECEIVED'
+          ? `Bill Filing Ready (Subsidy ${dto.subsidyStatus === 'DISBURSED' ? 'Disbursed' : 'Received'}): ${inquiry.followupId}`
           : `Subsidy ${dto.subsidyStatus}: ${inquiry.followupId}`,
       body:
         dto.subsidyStatus === 'RECEIVED'
