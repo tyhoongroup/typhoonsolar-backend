@@ -1,9 +1,29 @@
-import { IsNotEmpty, IsString, IsBoolean, IsOptional, IsNumber, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString, IsBoolean, IsOptional, IsNumber } from 'class-validator';
 
 export class CreateServiceTicketDto {
-  @IsUUID()
-  @IsNotEmpty()
-  inquiryId: string;
+  @IsString()
+  @IsOptional()
+  inquiryId?: string;
+
+  @IsString()
+  @IsOptional()
+  customerName?: string;
+
+  @IsString()
+  @IsOptional()
+  customerPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  city?: string;
+
+  @IsString()
+  @IsOptional()
+  address?: string;
+
+  @IsNumber()
+  @IsOptional()
+  requestedKw?: number;
 
   @IsString()
   @IsNotEmpty()
@@ -28,6 +48,16 @@ export class CreateServiceTicketDto {
   @IsString()
   @IsOptional()
   assignedTechnicianId?: string;
+}
+
+export class AssignServiceTechDto {
+  @IsString()
+  @IsNotEmpty()
+  technicianId: string;
+
+  @IsNumber()
+  @IsOptional()
+  daysToResolve?: number;
 }
 
 export class SubmitServiceReportDto {
