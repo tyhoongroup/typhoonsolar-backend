@@ -1,15 +1,25 @@
-import { IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[6-9]\d{9}$/, { message: 'Must be a valid 10-digit Indian mobile number' })
-  phone: string;
+  @IsOptional()
+  userId?: string;
+
+  @IsString()
+  @IsOptional()
+  phone?: string;
 
   @IsString()
   @IsNotEmpty()
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
+  @MinLength(4, { message: 'Enter your password or 4-digit PIN' })
   password: string;
+}
+
+export class SetPinDto {
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^\d{4}$/, { message: 'PIN must be exactly 4 digits' })
+  pin: string;
 }
 
 export class ChangePasswordDto {

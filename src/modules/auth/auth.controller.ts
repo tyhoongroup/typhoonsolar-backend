@@ -1,7 +1,7 @@
 import { Controller, Post, Body, Get, Patch, Param, UseGuards, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, ChangePasswordDto, ResetPasswordDto, UpdateFcmTokenDto } from './dto/auth.dto';
+import { LoginDto, ChangePasswordDto, ResetPasswordDto, UpdateFcmTokenDto, SetPinDto } from './dto/auth.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -61,6 +61,12 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async changePassword(@CurrentUser('id') userId: string, @Body() dto: ChangePasswordDto) {
     return this.authService.changePassword(userId, dto);
+  }
+
+  @Patch('pin')
+  @UseGuards(JwtAuthGuard)
+  async setPin(@CurrentUser('id') userId: string, @Body() dto: SetPinDto) {
+    return this.authService.setPin(userId, dto);
   }
 
   @Patch('reset-password/:id')

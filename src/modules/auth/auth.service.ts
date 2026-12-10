@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException, NotFoundException, BadRequestExcepti
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
-import { LoginDto, ChangePasswordDto, ResetPasswordDto } from './dto/auth.dto';
+import { LoginDto, ChangePasswordDto, ResetPasswordDto, SetPinDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -12,17 +12,33 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { phone: dto.phone },
+    const identifier = (dto.userId || dto.phone || '').trim();
+    if (!identifier) {
+      throw new BadRequestException('User ID is required.');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { employeeCode: { equals: identifier, mode: 'insensitive' } },
+          { phone: identifier },
+          { email: { equals: identifier, mode: 'insensitive' } },
+        ],
+      },
     });
 
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid phone number or password.');
+      throw new UnauthorizedException('Invalid User ID or credentials.');
     }
 
-    const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
+    const secret = dto.password.trim();
+    let isMatch = await bcrypt.compare(secret, user.passwordHash);
+    if (!isMatch && user.pinHash && /^\d{4}$/.test(secret)) {
+      isMatch = await bcrypt.compare(secret, user.pinHash);
+    }
+
     if (!isMatch) {
-      throw new UnauthorizedException('Invalid phone number or password.');
+      throw new UnauthorizedException('Invalid User ID or credentials.');
     }
 
     const payload = {
@@ -46,12 +62,13 @@ export class AuthService {
     return {
       user: {
         id: user.id,
-        employeeCode: (user as any).employeeCode || null,
+        employeeCode: user.employeeCode || null,
         phone: user.phone,
-        email: (user as any).email || null,
-        address: (user as any).address || null,
+        email: user.email || null,
+        address: user.address || null,
         fullName: user.fullName,
         role: user.role,
+        hasPin: Boolean(user.pinHash),
       },
       accessToken,
       refreshToken,
@@ -125,18 +142,30 @@ export class AuthService {
     return { message: 'FCM push token registered.' };
   }
 
+  async setPin(userId: string, dto: SetPinDto) {
+    const pinHash = await bcrypt.hash(dto.pin.trim(), 12);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { pinHash },
+    });
+    return { message: '4-digit login PIN saved successfully.', hasPin: true };
+  }
+
   async updateProfile(userId: string, dto: { fullName?: string; phone?: string; email?: string }) {
     const data: any = {};
     if (dto.fullName && dto.fullName.trim()) data.fullName = dto.fullName.trim();
     if (dto.phone && dto.phone.trim()) data.phone = dto.phone.trim();
+    if (dto.email !== undefined) data.email = dto.email.trim() || null;
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data,
       select: {
         id: true,
+        employeeCode: true,
         fullName: true,
         phone: true,
+        email: true,
         role: true,
         isActive: true,
       },

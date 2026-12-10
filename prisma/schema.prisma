@@ -74,6 +74,7 @@ model User {
   email         String?   @db.VarChar(150)
   address       String?   @db.Text
   passwordHash  String    @db.VarChar(255)
+  pinHash       String?   @db.VarChar(255)
   fullName      String    @db.VarChar(100)
   role          UserRole
   isActive      Boolean   @default(true)

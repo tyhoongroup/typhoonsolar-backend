@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsBoolean,
   MinLength,
+  Matches,
 } from 'class-validator';
 import { FollowupStatus, UserRole } from '@prisma/client';
 
@@ -57,6 +58,11 @@ export class CreateUserDto {
   @MinLength(6)
   @IsNotEmpty()
   password: string;
+
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'PIN must be exactly 4 digits' })
+  @IsOptional()
+  pin?: string;
 }
 
 export class UpdateUserDto {
@@ -87,5 +93,10 @@ export class UpdateUserDto {
   @IsString()
   @IsOptional()
   password?: string;
+
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'PIN must be exactly 4 digits' })
+  @IsOptional()
+  pin?: string;
 }
 

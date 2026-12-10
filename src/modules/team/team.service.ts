@@ -295,6 +295,9 @@ export class TeamService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
+    const pinHash = dto.pin && /^\d{4}$/.test(dto.pin.trim())
+      ? await bcrypt.hash(dto.pin.trim(), 12)
+      : null;
     const employeeCode = await this.generatePermanentCode(dto.role);
 
     return this.prisma.user.create({
@@ -306,6 +309,7 @@ export class TeamService {
         address: dto.address?.trim() || null,
         role: dto.role,
         passwordHash,
+        pinHash,
         isActive: true,
       },
       select: {
@@ -342,6 +346,9 @@ export class TeamService {
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.password && dto.password.trim().length >= 6) {
       data.passwordHash = await bcrypt.hash(dto.password.trim(), 12);
+    }
+    if (dto.pin && /^\d{4}$/.test(dto.pin.trim())) {
+      data.pinHash = await bcrypt.hash(dto.pin.trim(), 12);
     }
 
     if (!existing.employeeCode) {
