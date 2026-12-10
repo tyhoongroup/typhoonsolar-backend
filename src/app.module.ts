@@ -16,6 +16,7 @@ import { CustomerModule } from './modules/customer-portal/customer.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { ExpensesModule } from './modules/expenses/expenses.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { InventoryModule } from './modules/inventory/inventory.module';
     NotificationsModule,
     UploadsModule,
     InventoryModule,
+    ExpensesModule,
   ],
   controllers: [HealthController],
 })
