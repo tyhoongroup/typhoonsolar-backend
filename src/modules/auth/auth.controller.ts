@@ -12,6 +12,11 @@ import { UserRole } from '@prisma/client';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Get('login-profiles')
+  async getLoginProfiles() {
+    return this.authService.getLoginProfiles();
+  }
+
   @Post('login')
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.login(dto);

@@ -142,6 +142,27 @@ export class AuthService {
     return { message: 'FCM push token registered.' };
   }
 
+  async getLoginProfiles() {
+    const users = await this.prisma.user.findMany({
+      where: { isActive: true },
+      orderBy: [{ fullName: 'asc' }],
+      select: {
+        employeeCode: true,
+        fullName: true,
+        role: true,
+        pinHash: true,
+      },
+    });
+    return users
+      .filter((u) => Boolean(u.employeeCode))
+      .map((u) => ({
+        employeeCode: u.employeeCode!,
+        fullName: u.fullName,
+        role: u.role,
+        hasPin: Boolean(u.pinHash),
+      }));
+  }
+
   async setPin(userId: string, dto: SetPinDto) {
     const pinHash = await bcrypt.hash(dto.pin.trim(), 12);
     await this.prisma.user.update({
