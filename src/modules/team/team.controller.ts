@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { TeamService } from './team.service';
 import { LogTeamFollowupDto, CreateUserDto, UpdateUserDto } from './dto/team.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -28,6 +28,12 @@ export class TeamController {
   @Roles(UserRole.ADMIN)
   async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.teamService.updateUser(id, dto);
+  }
+
+  @Delete('users/:id')
+  @Roles(UserRole.ADMIN)
+  async deleteUser(@Param('id') id: string, @CurrentUser('id') currentAdminId: string) {
+    return this.teamService.deleteUser(id, currentAdminId);
   }
 
   @Get('tracker')

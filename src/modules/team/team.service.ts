@@ -371,5 +371,37 @@ export class TeamService {
       },
     });
   }
+
+  async deleteUser(id: string, currentAdminId: string) {
+    if (id === currentAdminId) {
+      throw new BadRequestException('You cannot delete your own active Admin account.');
+    }
+
+    const existing = await this.prisma.user.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('User not found.');
+
+    await this.prisma.$transaction([
+      this.prisma.inquiry.updateMany({
+        where: { assignedSalespersonId: id },
+        data: { assignedSalespersonId: null },
+      }),
+      this.prisma.serviceTicket.updateMany({
+        where: { assignedTechnicianId: id },
+        data: { assignedTechnicianId: null },
+      }),
+      this.prisma.followupLog.updateMany({
+        where: { createdById: id },
+        data: { createdById: currentAdminId },
+      }),
+      this.prisma.notification.deleteMany({
+        where: { userId: id },
+      }),
+      this.prisma.user.delete({
+        where: { id },
+      }),
+    ]);
+
+    return { deleted: true, id };
+  }
 }
 
