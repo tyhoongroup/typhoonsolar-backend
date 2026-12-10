@@ -1,11 +1,26 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
-import { LogTeamFollowupDto } from './dto/team.dto';
+import { LogTeamFollowupDto, CreateUserDto, UpdateUserDto } from './dto/team.dto';
 import { UserRole, FollowupStatus } from '@prisma/client';
+
+const ROLE_CODE_PREFIX: Record<UserRole, string> = {
+  ADMIN: 'ADM',
+  OPS_MANAGER: 'OPS',
+  SALESPERSON: 'SLS',
+  PORTAL_USER: 'PRT',
+  MATERIAL_MANAGER: 'MAT',
+  STOCK_MANAGER: 'STK',
+  FABRICATION_TEAM: 'FAB',
+  WIRING_TEAM: 'WIR',
+  INSTALLATION_TEAM: 'INS',
+  ACCOUNTANT: 'ACC',
+  SERVICE_TECH: 'SVC',
+};
 
 @Injectable()
 export class TeamService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async getTeamTracker() {
     const now = new Date();
@@ -211,6 +226,143 @@ export class TeamService {
     }
 
     return { message: 'Follow-up recorded successfully.' };
+  }
+
+  private async generatePermanentCode(role: UserRole): Promise<string> {
+    const prefix = ROLE_CODE_PREFIX[role] || 'USR';
+    const existing = await this.prisma.user.findMany({
+      where: { employeeCode: { startsWith: `${prefix}-` } },
+      select: { employeeCode: true },
+    });
+    let maxNum = 0;
+    for (const row of existing) {
+      const part = (row.employeeCode || '').split('-')[1];
+      const num = parseInt(part || '0', 10);
+      if (!isNaN(num) && num > maxNum) maxNum = num;
+    }
+    return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+  }
+
+  async listUsers() {
+    const users = await this.prisma.user.findMany({
+      orderBy: [{ createdAt: 'asc' }],
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        address: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+
+    // Backfill permanent role-based IDs for any existing users missing one
+    const result: typeof users = [];
+    for (const u of users) {
+      if (!u.employeeCode) {
+        const code = await this.generatePermanentCode(u.role);
+        const updated = await this.prisma.user.update({
+          where: { id: u.id },
+          data: { employeeCode: code },
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            phone: true,
+            email: true,
+            address: true,
+            role: true,
+            isActive: true,
+            createdAt: true,
+          },
+        });
+        result.push(updated);
+      } else {
+        result.push(u);
+      }
+    }
+    return result;
+  }
+
+  async createUser(dto: CreateUserDto) {
+    const phone = dto.phone.trim();
+    const existing = await this.prisma.user.findUnique({ where: { phone } });
+    if (existing) {
+      throw new BadRequestException('A user with this phone number already exists.');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const employeeCode = await this.generatePermanentCode(dto.role);
+
+    return this.prisma.user.create({
+      data: {
+        employeeCode,
+        fullName: dto.fullName.trim(),
+        phone,
+        email: dto.email?.trim() || null,
+        address: dto.address?.trim() || null,
+        role: dto.role,
+        passwordHash,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        address: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async updateUser(id: string, dto: UpdateUserDto) {
+    const existing = await this.prisma.user.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('User not found.');
+
+    if (dto.phone && dto.phone.trim() !== existing.phone) {
+      const conflict = await this.prisma.user.findUnique({ where: { phone: dto.phone.trim() } });
+      if (conflict) {
+        throw new BadRequestException('Another user already uses this phone number.');
+      }
+    }
+
+    const data: any = {};
+    if (dto.fullName !== undefined) data.fullName = dto.fullName.trim();
+    if (dto.phone !== undefined) data.phone = dto.phone.trim();
+    if (dto.email !== undefined) data.email = dto.email.trim() || null;
+    if (dto.address !== undefined) data.address = dto.address.trim() || null;
+    if (dto.role !== undefined) data.role = dto.role;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.password && dto.password.trim().length >= 6) {
+      data.passwordHash = await bcrypt.hash(dto.password.trim(), 12);
+    }
+
+    if (!existing.employeeCode) {
+      data.employeeCode = await this.generatePermanentCode(dto.role || existing.role);
+    }
+
+    return this.prisma.user.update({
+      where: { id },
+      data,
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        address: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
   }
 }
 

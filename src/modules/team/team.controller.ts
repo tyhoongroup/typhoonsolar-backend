@@ -1,6 +1,6 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
 import { TeamService } from './team.service';
-import { LogTeamFollowupDto } from './dto/team.dto';
+import { LogTeamFollowupDto, CreateUserDto, UpdateUserDto } from './dto/team.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -11,6 +11,24 @@ import { UserRole } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class TeamController {
   constructor(private readonly teamService: TeamService) {}
+
+  @Get('users')
+  @Roles(UserRole.ADMIN, UserRole.OPS_MANAGER)
+  async listUsers() {
+    return this.teamService.listUsers();
+  }
+
+  @Post('users')
+  @Roles(UserRole.ADMIN)
+  async createUser(@Body() dto: CreateUserDto) {
+    return this.teamService.createUser(dto);
+  }
+
+  @Patch('users/:id')
+  @Roles(UserRole.ADMIN)
+  async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
+    return this.teamService.updateUser(id, dto);
+  }
 
   @Get('tracker')
   @Roles(UserRole.ADMIN, UserRole.OPS_MANAGER)

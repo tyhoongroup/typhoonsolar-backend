@@ -46,7 +46,10 @@ export class AuthService {
     return {
       user: {
         id: user.id,
+        employeeCode: (user as any).employeeCode || null,
         phone: user.phone,
+        email: (user as any).email || null,
+        address: (user as any).address || null,
         fullName: user.fullName,
         role: user.role,
       },

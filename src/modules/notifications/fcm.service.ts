@@ -41,12 +41,23 @@ export class FcmNotificationService {
     targetUrl?: string;
     isUrgent?: boolean;
   }) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: params.userId },
+      select: { fcmToken: true, fullName: true },
+    });
+
+    const recipientName = user?.fullName?.trim();
+    const displayTitle =
+      recipientName && !params.title.toLowerCase().includes(recipientName.toLowerCase())
+        ? `${params.title} · ${recipientName}`
+        : params.title;
+
     // 1. Always persist in-app notification in PostgreSQL
     try {
       await this.prisma.notification.create({
         data: {
           userId: params.userId,
-          title: params.title,
+          title: displayTitle,
           body: params.body,
           targetUrl: params.targetUrl || '/',
           isUrgent: params.isUrgent ?? false,
@@ -56,29 +67,25 @@ export class FcmNotificationService {
       this.logger.warn(`Failed to persist in-app notification: ${dbErr}`);
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: params.userId },
-      select: { fcmToken: true, fullName: true },
-    });
-
     if (!user || !user.fcmToken) {
-      this.logger.log(`[SIMULATED PUSH] To: ${user?.fullName || params.userId} | ${params.title} - ${params.body}`);
+      this.logger.log(`[SIMULATED PUSH] To: ${user?.fullName || params.userId} | ${displayTitle} - ${params.body}`);
       return;
     }
 
     if (!this.isInitialized) {
-      this.logger.log(`[SIMULATED PUSH] To: ${user.fullName} | ${params.title} - ${params.body}`);
+      this.logger.log(`[SIMULATED PUSH] To: ${user.fullName} | ${displayTitle} - ${params.body}`);
       return;
     }
 
     const message: admin.messaging.Message = {
       token: user.fcmToken,
       notification: {
-        title: params.title,
+        title: displayTitle,
         body: params.body,
       },
       data: {
         url: params.targetUrl || '/',
+        userName: recipientName || '',
       },
       webpush: {
         headers: { Urgency: params.isUrgent ? 'high' : 'normal' },
