@@ -61,33 +61,66 @@ export class MaterialsService {
   }
 
   async plan(dto: PlanMaterialDto, storeUserId: string) {
-    let inquiry = await this.prisma.inquiry.findFirst({
+    const inquiry = await this.prisma.inquiry.findFirst({
       where: this.getInquiryWhere(dto.inquiryId),
     });
 
     if (!inquiry) {
-      const defaultUser = await this.prisma.user.findFirst({
-        where: { role: { in: [UserRole.OPS_MANAGER, UserRole.ADMIN] } },
-      });
-      inquiry = await this.prisma.inquiry.create({
-        data: {
-          followupId: dto.inquiryId,
-          customerName: 'Solar Customer',
-          customerPhone: '9825012345',
-          city: 'Anand',
-          address: 'Main Road',
-          requestedKw: 6.0,
-          meterPhase: 'single phase',
-          currentStage: ProjectStage.MATERIAL_PLANNED,
-          assignedSalespersonId: defaultUser?.id,
-        },
-      });
+      throw new NotFoundException('Inquiry not found.');
     }
 
     const realInquiryId = inquiry.id;
     const staffId = await this.resolveStaffId(storeUserId, inquiry.assignedSalespersonId);
 
     const saved = await this.prisma.$transaction(async (tx) => {
+      const existingDispatch = await tx.materialDispatch.findUnique({
+        where: { inquiryId: realInquiryId },
+      });
+
+      // Delta-based stock deduction: restore previous BOM qty & deduct new BOM qty
+      const prevBom = Array.isArray(existingDispatch?.bomItems) ? (existingDispatch.bomItems as any[]) : [];
+      const nextBom = Array.isArray(dto.bomItems) ? (dto.bomItems as any[]) : [];
+      if (prevBom.length > 0 || nextBom.length > 0) {
+        const allInventory = await tx.inventoryItem.findMany();
+        const deltaByInvId = new Map<string, number>();
+
+        const resolveInvId = (item: any): string | null => {
+          if (item?.inventoryId) {
+            const byId = allInventory.find((inv) => inv.id === item.inventoryId);
+            if (byId) return byId.id;
+          }
+          const rawName = String(item?.name || item?.itemName || '').trim().toLowerCase();
+          if (!rawName) return null;
+          const exact = allInventory.find((inv) => inv.name.trim().toLowerCase() === rawName);
+          return exact?.id || null;
+        };
+
+        for (const p of prevBom) {
+          const invId = resolveInvId(p);
+          const qty = Number(p?.quantity ?? p?.qty ?? 0);
+          if (invId && qty > 0) {
+            deltaByInvId.set(invId, (deltaByInvId.get(invId) || 0) - qty);
+          }
+        }
+        for (const n of nextBom) {
+          const invId = resolveInvId(n);
+          const qty = Number(n?.quantity ?? n?.qty ?? 0);
+          if (invId && qty > 0) {
+            deltaByInvId.set(invId, (deltaByInvId.get(invId) || 0) + qty);
+          }
+        }
+
+        for (const [invId, netDeduct] of deltaByInvId.entries()) {
+          if (netDeduct === 0) continue;
+          const inv = allInventory.find((i) => i.id === invId);
+          if (!inv) continue;
+          await tx.inventoryItem.update({
+            where: { id: invId },
+            data: { stockQty: Math.max(0, inv.stockQty - netDeduct) },
+          });
+        }
+      }
+
       const dispatch = await tx.materialDispatch.upsert({
         where: { inquiryId: realInquiryId },
         update: {
