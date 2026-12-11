@@ -10,31 +10,37 @@ export class CustomerService {
   private mapStageToNumber(stage: ProjectStage): { step: number; percentage: number; label: string } {
     switch (stage) {
       case ProjectStage.INQUIRY_RECEIVED:
-        return { step: 1, percentage: 10, label: 'Application started' };
+        return { step: 1, percentage: 7, label: 'Inquiry Received' };
       case ProjectStage.SITE_VISIT_PLANNED:
-        return { step: 2, percentage: 20, label: 'Site visit planned' };
+        return { step: 2, percentage: 13, label: 'Site Visit Planned' };
       case ProjectStage.QUOTATION_SENT:
-        return { step: 3, percentage: 30, label: 'Quotation sent' };
+        return { step: 3, percentage: 20, label: 'Quotation Sent' };
       case ProjectStage.DEAL_CLOSED:
-        return { step: 4, percentage: 40, label: 'Deal finalized & KYC' };
+        return { step: 4, percentage: 27, label: 'Deal Closed & KYC' };
       case ProjectStage.GOVT_DOCS_SUBMITTED:
-        return { step: 5, percentage: 50, label: 'Portal verification' };
+        return { step: 5, percentage: 33, label: 'Govt Portal Docs Submitted' };
       case ProjectStage.SR_NUMBER_ISSUED:
-        return { step: 6, percentage: 60, label: 'SR Number received' };
+        return { step: 6, percentage: 40, label: 'SR Number Issued' };
       case ProjectStage.MATERIAL_PLANNED:
+        return { step: 7, percentage: 47, label: 'Material Planned' };
       case ProjectStage.MATERIAL_UNLOADED:
-        return { step: 7, percentage: 70, label: 'Material on site' };
+        return { step: 8, percentage: 53, label: 'Material Delivered on Site' };
       case ProjectStage.INSTALLATION_DONE:
-        return { step: 8, percentage: 80, label: 'Installation completed' };
+        return { step: 9, percentage: 60, label: 'Installation Done' };
       case ProjectStage.METER_FILE_SUBMITTED:
+        return { step: 10, percentage: 67, label: 'Meter File Submitted' };
       case ProjectStage.METER_STARTED:
-        return { step: 9, percentage: 90, label: 'Net-meter live' };
+        return { step: 11, percentage: 73, label: 'Net Meter Started' };
       case ProjectStage.SUBSIDY_CLAIMED:
+        return { step: 12, percentage: 80, label: 'Subsidy Claimed' };
+      case ProjectStage.SUBSIDY_DISBURSED:
+        return { step: 13, percentage: 87, label: 'Subsidy Disbursed' };
       case ProjectStage.SUBSIDY_RECEIVED:
+        return { step: 14, percentage: 93, label: 'Subsidy Received' };
       case ProjectStage.COMPLETED:
-        return { step: 10, percentage: 100, label: 'Project completed' };
+        return { step: 15, percentage: 100, label: 'Project Completed' };
       default:
-        return { step: 1, percentage: 10, label: 'In progress' };
+        return { step: 1, percentage: 7, label: 'In progress' };
     }
   }
 
@@ -43,7 +49,7 @@ export class CustomerService {
       where: { customerAccessToken: token },
       include: {
         quotation: true,
-        payments: true,
+        payments: { orderBy: { dueDate: 'asc' } },
         feedback: true,
         portalApplication: true,
         assignedSalesperson: { select: { fullName: true, phone: true } },
@@ -67,9 +73,11 @@ export class CustomerService {
       followupId: inquiry.followupId,
       customerName: inquiry.customerName,
       city: inquiry.city,
+      address: inquiry.address || null,
       requestedKw: Number(inquiry.requestedKw),
       meterPhase: inquiry.meterPhase,
       stageNumber: stageInfo.step,
+      totalStages: 15,
       progressPercentage: stageInfo.percentage,
       currentStageLabel: stageInfo.label,
       currentStage: inquiry.currentStage,
@@ -81,6 +89,26 @@ export class CustomerService {
       activeQuery: inquiry.portalApplication?.subsidyQueryDesc || null,
       salespersonName: inquiry.assignedSalesperson?.fullName || 'Typhoon Executive',
       salespersonPhone: inquiry.assignedSalesperson?.phone || '9898950959',
+      quotation: inquiry.quotation
+        ? {
+            quotationNo: inquiry.quotation.quotationNo,
+            panelBrand: inquiry.quotation.panelBrand,
+            panelTech: inquiry.quotation.panelTech,
+            panelWattage: inquiry.quotation.panelWattage,
+            panelQuantity: inquiry.quotation.panelQuantity,
+            inverterBrand: inquiry.quotation.inverterBrand,
+            inverterCapacityKw: Number(inquiry.quotation.inverterCapacityKw),
+            netCostAfterSubsidy: Number(inquiry.quotation.netCustomerCost),
+          }
+        : null,
+      payments: inquiry.payments.map((p) => ({
+        id: p.id,
+        title: p.title,
+        amount: Number(p.amount),
+        status: p.status,
+        dueDate: p.dueDate,
+        paidAt: p.paidAt,
+      })),
       documents: inquiry.documents,
     };
   }
