@@ -98,11 +98,26 @@ export class PaymentsService {
     });
     if (!inquiry) throw new NotFoundException('Inquiry not found.');
 
-    const totalPaid = inquiry.payments
+    const dealAmount = Number(inquiry.dealAmount || 0);
+    // Heal accidental duplicate unpaid milestones created by earlier re-submissions
+    const seenUnpaid = new Set<string>();
+    const rawTotal = inquiry.payments.reduce((s, p) => s + Number(p.amount), 0);
+    const milestones =
+      dealAmount > 0 && rawTotal > dealAmount + 1
+        ? inquiry.payments.filter((p) => {
+            if (p.status === PaymentStatus.PAID) return true;
+            const key = `${p.title}|${Number(p.amount)}`;
+            if (seenUnpaid.has(key)) return false;
+            seenUnpaid.add(key);
+            return true;
+          })
+        : inquiry.payments;
+
+    const totalPaid = milestones
       .filter((p) => p.status === PaymentStatus.PAID)
       .reduce((sum, p) => sum + Number(p.amount), 0);
 
-    const totalPending = inquiry.payments
+    const totalPending = milestones
       .filter((p) => p.status !== PaymentStatus.PAID)
       .reduce((sum, p) => sum + Number(p.amount), 0);
 
@@ -111,10 +126,12 @@ export class PaymentsService {
       followupId: inquiry.followupId,
       customerName: inquiry.customerName,
       customerPhone: inquiry.customerPhone,
-      dealAmount: Number(inquiry.dealAmount || 0),
+      currentStage: inquiry.currentStage,
+      dealAmount,
+      totalDealAmount: dealAmount,
       totalPaid,
       totalPending,
-      milestones: inquiry.payments,
+      milestones,
     };
   }
 

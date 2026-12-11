@@ -668,6 +668,14 @@ export class InquiriesService {
         }
       }
 
+      // Prevent duplicate unpaid milestones if deal closure is re-submitted
+      await tx.paymentMilestone.deleteMany({
+        where: {
+          inquiryId: realId,
+          status: { not: PaymentStatus.PAID },
+        },
+      });
+
       // Save milestone payment terms if provided or generate default milestones
       if (dto.milestones && dto.milestones.length > 0) {
         for (const m of dto.milestones) {
@@ -703,7 +711,7 @@ export class InquiriesService {
               milestoneType: PaymentMilestoneType.MATERIAL_UNLOAD,
               title: '80% Material Unload Milestone',
               amount: firstAmount,
-              status: PaymentStatus.DUE,
+              status: PaymentStatus.PENDING,
               dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
             },
             {
