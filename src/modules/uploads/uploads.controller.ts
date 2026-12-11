@@ -48,7 +48,7 @@ export class UploadsController {
 
   @Post('multiple')
   @UseInterceptors(
-    FilesInterceptor('files', 10, {
+    FilesInterceptor('files', 30, {
       limits: { fileSize: 20 * 1024 * 1024 },
     }),
   )
