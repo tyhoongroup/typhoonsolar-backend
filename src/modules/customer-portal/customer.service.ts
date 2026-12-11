@@ -12,33 +12,32 @@ export class CustomerService {
       case ProjectStage.INQUIRY_RECEIVED:
         return { step: 1, percentage: 7, label: 'Inquiry Received' };
       case ProjectStage.SITE_VISIT_PLANNED:
-        return { step: 2, percentage: 13, label: 'Site Visit Planned' };
+        return { step: 2, percentage: 14, label: 'Site Visit Planned' };
       case ProjectStage.QUOTATION_SENT:
-        return { step: 3, percentage: 20, label: 'Quotation Sent' };
+        return { step: 3, percentage: 21, label: 'Quotation Sent' };
       case ProjectStage.DEAL_CLOSED:
-        return { step: 4, percentage: 27, label: 'Deal Closed & KYC' };
+        return { step: 4, percentage: 29, label: 'Deal Closed & KYC' };
       case ProjectStage.GOVT_DOCS_SUBMITTED:
-        return { step: 5, percentage: 33, label: 'Govt Portal Docs Submitted' };
+        return { step: 5, percentage: 36, label: 'Govt Portal Docs Submitted' };
       case ProjectStage.SR_NUMBER_ISSUED:
-        return { step: 6, percentage: 40, label: 'SR Number Issued' };
+        return { step: 6, percentage: 43, label: 'SR Number Issued' };
       case ProjectStage.MATERIAL_PLANNED:
-        return { step: 7, percentage: 47, label: 'Material Planned' };
+        return { step: 7, percentage: 50, label: 'Material Planned' };
       case ProjectStage.MATERIAL_UNLOADED:
-        return { step: 8, percentage: 53, label: 'Material Delivered on Site' };
+        return { step: 8, percentage: 57, label: 'Material Delivered on Site' };
       case ProjectStage.INSTALLATION_DONE:
-        return { step: 9, percentage: 60, label: 'Installation Done' };
+        return { step: 9, percentage: 64, label: 'Installation Done' };
       case ProjectStage.METER_FILE_SUBMITTED:
-        return { step: 10, percentage: 67, label: 'Meter File Submitted' };
+        return { step: 10, percentage: 71, label: 'Meter File Submitted' };
       case ProjectStage.METER_STARTED:
-        return { step: 11, percentage: 73, label: 'Net Meter Started' };
+        return { step: 11, percentage: 79, label: 'Net Meter Started' };
       case ProjectStage.SUBSIDY_CLAIMED:
-        return { step: 12, percentage: 80, label: 'Subsidy Claimed' };
+        return { step: 12, percentage: 86, label: 'Subsidy Claimed' };
       case ProjectStage.SUBSIDY_DISBURSED:
-        return { step: 13, percentage: 87, label: 'Subsidy Disbursed' };
       case ProjectStage.SUBSIDY_RECEIVED:
-        return { step: 14, percentage: 93, label: 'Subsidy Received' };
+        return { step: 13, percentage: 93, label: 'Subsidy Received' };
       case ProjectStage.COMPLETED:
-        return { step: 15, percentage: 100, label: 'Project Completed' };
+        return { step: 14, percentage: 100, label: 'Project Completed' };
       default:
         return { step: 1, percentage: 7, label: 'In progress' };
     }
@@ -77,7 +76,7 @@ export class CustomerService {
       requestedKw: Number(inquiry.requestedKw),
       meterPhase: inquiry.meterPhase,
       stageNumber: stageInfo.step,
-      totalStages: 15,
+      totalStages: 14,
       progressPercentage: stageInfo.percentage,
       currentStageLabel: stageInfo.label,
       currentStage: inquiry.currentStage,
