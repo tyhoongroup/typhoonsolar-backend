@@ -774,20 +774,13 @@ export class InquiriesService {
         }
       }
 
-      if (inquiry.currentStage === ProjectStage.DEAL_CLOSED) {
-        await tx.inquiry.update({
-          where: { id: realId },
-          data: { currentStage: ProjectStage.GOVT_DOCS_SUBMITTED },
-        });
-      }
-
       await tx.followupLog.create({
         data: {
           inquiryId: realId,
           createdById: userId,
-          stage: ProjectStage.GOVT_DOCS_SUBMITTED,
+          stage: inquiry.currentStage,
           status: FollowupStatus.DONE,
-          description: 'Documents collected and uploaded.',
+          description: 'KYC documents collected and uploaded.',
           committedDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
         },
       });
